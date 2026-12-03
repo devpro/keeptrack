@@ -10,7 +10,7 @@ namespace Keeptrack.WebApi.ReferenceData;
 /// Every replica runs the loop, but only the one winning the <see cref="ILeaseRepository"/> lease syncs,
 /// so scaling out neither multiplies provider traffic nor races on the same documents.
 /// </summary>
-public class ReferenceSyncBackgroundService(
+public partial class ReferenceSyncBackgroundService(
     IServiceScopeFactory scopeFactory, IConfiguration configuration, ILogger<ReferenceSyncBackgroundService> logger) : BackgroundService
 {
     private const string LeaseName = "reference-sync";
@@ -47,7 +47,7 @@ public class ReferenceSyncBackgroundService(
                 var lease = scope.ServiceProvider.GetRequiredService<ILeaseRepository>();
                 if (!await lease.TryAcquireAsync(LeaseName, Environment.MachineName, s_leaseDuration))
                 {
-                    logger.LogInformation("Reference sync skipped: another instance holds the '{LeaseName}' lease.", LeaseName);
+                    LogLeaseHeld(logger, LeaseName);
                     continue;
                 }
 
@@ -64,15 +64,16 @@ public class ReferenceSyncBackgroundService(
 
                 await jobStore.CompleteAsync(jobId.Value, ReferenceSyncStage.Completed, result);
                 // every synced domain is reported, or a pass refreshing books, games or albums would read as having done nothing
-                logger.LogInformation(
-                    "Reference sync: {TvShowsChecked} TV show(s) checked ({TvShowsUpdated} updated), {MoviesChecked} movie(s) checked ({MoviesUpdated} updated), {BooksChecked} book(s) checked ({BooksUpdated} updated), {VideoGamesChecked} video game(s) checked ({VideoGamesUpdated} updated), {AlbumsChecked} album(s) checked ({AlbumsUpdated} updated), {FinishedShowsReopened} finished show(s) reopened, {ExploreRankingsRefreshed} Explore ranking(s) refreshed.",
-                    result.TvShowsChecked, result.TvShowsUpdated, result.MoviesChecked, result.MoviesUpdated,
-                    result.BooksChecked, result.BooksUpdated, result.VideoGamesChecked, result.VideoGamesUpdated,
-                    result.AlbumsChecked, result.AlbumsUpdated, result.FinishedShowsReopened, result.ExploreRankingsRefreshed);
+                LogDomainSynced(logger, "TV show", result.TvShowsChecked, result.TvShowsUpdated);
+                LogDomainSynced(logger, "movie", result.MoviesChecked, result.MoviesUpdated);
+                LogDomainSynced(logger, "book", result.BooksChecked, result.BooksUpdated);
+                LogDomainSynced(logger, "video game", result.VideoGamesChecked, result.VideoGamesUpdated);
+                LogDomainSynced(logger, "album", result.AlbumsChecked, result.AlbumsUpdated);
+                LogSyncCompleted(logger, result.FinishedShowsReopened, result.ExploreRankingsRefreshed);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Reference sync run failed.");
+                LogSyncFailed(logger, ex);
 
                 // the scope that created the job is disposed by now, so the failure is reported on a new scope
                 if (jobId is not null)
@@ -84,4 +85,18 @@ public class ReferenceSyncBackgroundService(
             }
         } while (await timer.WaitForNextTickAsync(stoppingToken));
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Reference sync skipped: another instance holds the '{LeaseName}' lease.")]
+    private static partial void LogLeaseHeld(ILogger logger, string leaseName);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Reference sync: {CheckedCount} {Domain} reference(s) checked ({UpdatedCount} updated).")]
+    private static partial void LogDomainSynced(ILogger logger, string domain, int checkedCount, int updatedCount);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Reference sync completed: {FinishedShowsReopened} finished show(s) reopened, {ExploreRankingsRefreshed} Explore ranking(s) refreshed.")]
+    private static partial void LogSyncCompleted(ILogger logger, int finishedShowsReopened, int exploreRankingsRefreshed);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Reference sync run failed.")]
+    private static partial void LogSyncFailed(ILogger logger, Exception exception);
 }

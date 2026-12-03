@@ -13,6 +13,8 @@ namespace Keeptrack.WebApi.ReferenceData;
 /// <see cref="ReferenceAliasRule"/> decides which combinations a resolve may remember, one declaration per domain.
 /// </para>
 /// </summary>
+// Each parameter is a dependency the container resolves, and a bundle of them would only hide the count.
+#pragma warning disable S107
 public partial class ReferenceEnrichmentService(
     ITmdbClient tmdbClient,
     IOmdbClient omdbClient,
@@ -35,6 +37,7 @@ public partial class ReferenceEnrichmentService(
     IAppSettingRepository appSettingRepository,
     RatingSourceOptions ratingSourceOptions,
     ILogger<ReferenceEnrichmentService> logger)
+#pragma warning restore S107
 {
     /// <summary>
     /// The primary rating source of <paramref name="domain"/>, whose value is copied onto tenant items for display and sorting.
@@ -165,7 +168,7 @@ public partial class ReferenceEnrichmentService(
         var candidates = await search;
         if (candidates.Count == 0)
         {
-            logger.LogInformation("Automatic reference-data match found no candidate for {ItemType} '{Title}'.", itemType, title);
+            LogNoCandidate(logger, itemType, title);
         }
 
         return candidates;
@@ -234,4 +237,8 @@ public partial class ReferenceEnrichmentService(
     /// Null when the reference has none, so nothing is overwritten with nothing.
     /// </summary>
     private static string? JoinGenres(List<string> genres) => genres.Count > 0 ? string.Join(", ", genres) : null;
+
+    // keeps the format prefix and the Title name, which the integration suite's AutomaticMatchFailureLog reads to recognise a provider outage
+    [LoggerMessage(Level = LogLevel.Information, Message = "Automatic reference-data match found no candidate for {ItemType} '{Title}'.")]
+    private static partial void LogNoCandidate(ILogger logger, string itemType, string title);
 }

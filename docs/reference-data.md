@@ -22,7 +22,7 @@ Images are hotlinked from the provider CDN (TMDB's sanctioned pattern), so there
 `ReferenceEnrichmentService` is the single place a title and identity resolve to a provider id.
 It is one `partial class` split by domain file, each with `TryLinkExisting<X>ReferenceAsync`, `TryAutoResolve<X>Async`, `Resolve<X>Async` and `Refresh<X>ReferenceAsync`, and shared helpers in the core file.
 
-Automatic resolution fires from `<X>Controller.OnCreatedAsync` and from `TvTimeImportService` on its own DI scope, never awaited inline.
+Automatic resolution fires from `<X>Controller.OnCreatedAsync` and from `TvTimeImportService` through `BackgroundReferenceMatch`, on its own DI scope, never awaited inline.
 `OnCreatedAsync` takes no `CancellationToken` on purpose, since the work it starts must outlive the request.
 
 `Resolve<X>Async` looks up an existing reference **by provider id first** (`FindByExternalIdAsync`), then by the domain's identity, since title text cannot prevent duplicates and the provider id is invariant.

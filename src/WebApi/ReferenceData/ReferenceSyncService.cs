@@ -10,7 +10,9 @@ namespace Keeptrack.WebApi.ReferenceData;
 /// and a forced pass over the other four domains takes long enough that a page polling for the result is gone before it ends.
 /// </para>
 /// </summary>
-public class ReferenceSyncService(
+// Each parameter is a dependency the container resolves, and a bundle of them would only hide the count.
+#pragma warning disable S107
+public partial class ReferenceSyncService(
     ITvShowReferenceRepository tvShowReferenceRepository,
     IMovieReferenceRepository movieReferenceRepository,
     IBookReferenceRepository bookReferenceRepository,
@@ -19,6 +21,7 @@ public class ReferenceSyncService(
     ReferenceEnrichmentService enrichmentService,
     TvShowStatusReconciliationService tvShowStatusReconciliationService,
     ILogger<ReferenceSyncService> logger)
+#pragma warning restore S107
 {
     /// <summary>
     /// The most documents one pass refreshes per domain.
@@ -51,7 +54,7 @@ public class ReferenceSyncService(
         // like a failing document, a failed reconciliation never costs the four domains still to sync
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogWarning(ex, "Failed to reconcile finished TV shows during the reference sync");
+            LogReconciliationFailed(logger, ex);
         }
 
         await SyncDomainAsync(onStageChanged, ReferenceSyncStage.SyncingMovies, cutoff,
@@ -76,6 +79,8 @@ public class ReferenceSyncService(
     /// <summary>
     /// The sync of one domain: announce the stage, read the stalest page, refresh each document, and report the two counts.
     /// </summary>
+// The delegates are the whole difference between two domains, whose repositories share no interface.
+#pragma warning disable S107
     private async Task SyncDomainAsync<TReference>(
         Func<ReferenceSyncStage, Task>? onStageChanged,
         ReferenceSyncStage stage,
@@ -85,6 +90,7 @@ public class ReferenceSyncService(
         Func<TReference, string?> id,
         Action<int, int> report,
         CancellationToken cancellationToken)
+#pragma warning restore S107
     {
         if (onStageChanged is not null) await onStageChanged(stage);
 
@@ -101,10 +107,16 @@ public class ReferenceSyncService(
             // cancellation is not caught, since a shutdown is not one failing document, and swallowing it would walk the rest of the page against a container being disposed
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger.LogWarning(ex, "Failed to refresh reference {ReferenceId} during {Stage}", id(reference), stage);
+                LogRefreshFailed(logger, ex, id(reference), stage);
             }
         }
 
         report(references.Count, updated);
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to reconcile finished TV shows during the reference sync")]
+    private static partial void LogReconciliationFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to refresh reference {ReferenceId} during {Stage}")]
+    private static partial void LogRefreshFailed(ILogger logger, Exception exception, string? referenceId, ReferenceSyncStage stage);
 }

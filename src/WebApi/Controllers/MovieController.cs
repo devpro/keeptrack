@@ -34,20 +34,7 @@ public class MovieController(
     /// </summary>
     protected override Task OnCreatedAsync(MovieModel model)
     {
-        var title = model.Title;
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                using var scope = scopeFactory.CreateScope();
-                var scopedEnrichmentService = scope.ServiceProvider.GetRequiredService<ReferenceEnrichmentService>();
-                await scopedEnrichmentService.TryAutoResolveMovieAsync(model);
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "Background reference-data match failed for movie '{Title}'.", title);
-            }
-        });
+        BackgroundReferenceMatch.Start<ReferenceEnrichmentService>(scopeFactory, logger, "movie", model.Title, service => service.TryAutoResolveMovieAsync(model));
         return Task.CompletedTask;
     }
 

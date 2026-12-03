@@ -15,7 +15,7 @@ namespace Keeptrack.WebApi.ReferenceData;
 /// A call is reserved before it is made, so an over-count is possible and an under-count is not, the safe direction against a hard limit.
 /// </para>
 /// </summary>
-public sealed class OmdbCallBudget(IServiceScopeFactory scopeFactory, OmdbSettings settings, ILogger<OmdbCallBudget> logger) : IOmdbCallBudget
+public sealed partial class OmdbCallBudget(IServiceScopeFactory scopeFactory, OmdbSettings settings, ILogger<OmdbCallBudget> logger) : IOmdbCallBudget
 {
     /// <summary>The counter's provider name.</summary>
     public const string Provider = "omdb";
@@ -51,13 +51,12 @@ public sealed class OmdbCallBudget(IServiceScopeFactory scopeFactory, OmdbSettin
         await using var scope = scopeFactory.CreateAsyncScope();
         var repository = scope.ServiceProvider.GetRequiredService<IProviderQuotaRepository>();
 
-        var reserved = await repository.TryConsumeAsync(Provider, today, Ceiling(priority), cancellationToken);
+        var ceiling = Ceiling(priority);
+        var reserved = await repository.TryConsumeAsync(Provider, today, ceiling, cancellationToken);
         if (!reserved)
         {
             MarkExhaustedLocally(priority, today);
-            logger.LogInformation(
-                "OMDb daily call budget reached for {Priority} work ({Ceiling} of {DailyCallBudget} calls); IMDb lookups resume at the next UTC day.",
-                priority, Ceiling(priority), settings.DailyCallBudget);
+            LogBudgetReached(logger, priority, ceiling, settings.DailyCallBudget);
         }
 
         return reserved;
@@ -99,4 +98,9 @@ public sealed class OmdbCallBudget(IServiceScopeFactory scopeFactory, OmdbSettin
 
     // UTC, matching OMDb's reset and every replica's key, where local time would split replicas across zones
     private static DateOnly UtcToday() => DateOnly.FromDateTime(DateTime.UtcNow);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "OMDb daily call budget reached for {Priority} work ({Ceiling} of {DailyCallBudget} calls); IMDb lookups resume at the next UTC day.")]
+    private static partial void LogBudgetReached(ILogger logger, OmdbCallPriority priority, int ceiling, int dailyCallBudget);
 }

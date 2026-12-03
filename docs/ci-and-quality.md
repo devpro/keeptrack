@@ -26,18 +26,35 @@ Setup is in [CONTRIBUTING.md](../CONTRIBUTING.md#continuous-integration).
 
 `.istarci.yml` sets the image of each job:
 
-Job            | Image                          | Workflow
----------------|--------------------------------|----------------------------
-`git-check`    | `ghcr.io/devpro/debian-node`   | The local reusable workflow
-`markup-lint`  | `ghcr.io/devpro/debian-node`   | `github-workflow-parts`
-`code-quality` | `ghcr.io/devpro/ubuntu-dotnet` | `github-workflow-parts`
-`image-scan`   | `ghcr.io/devpro/debian-node`   | `github-workflow-parts`
+Job            | Image                                     | Workflow
+---------------|-------------------------------------------|----------------------------
+`git-check`    | `ghcr.io/devpro/ubuntu-node`              | The local reusable workflow
+`markup-lint`  | `ghcr.io/devpro/ubuntu-node`              | `github-workflow-parts`
+`code-quality` | `ghcr.io/devpro/ubuntu-dotnet-playwright` | `github-workflow-parts`
+`image-scan`   | `ghcr.io/devpro/ubuntu-node`              | `github-workflow-parts`
 
 - `runner.docker: true` gives the jobs the host Docker socket, which the image scans build with.
 - `pkg.yaml` is excluded, since it publishes.
 - `.gitlab-ci.yml` is not read, the GitHub workflows taking precedence, unless `workflow.provider: gitlab` is set.
 - The repository sits on `/mnt/c`, which IstarCI polls rather than watches, with nothing to configure.
-- The Sonar steps fail locally on the `istarci-secret-SONAR_TOKEN` placeholder, since a local run holds no credentials.
+- The Sonar analysis runs against the SonarQube of the machine, and its quality gate fails the job.
+
+### No secret reaches a local run
+
+IstarCI holds no credential by design, and nothing works around it: no key in `.istarci.yml`, in the machine's `config.yml`, in an image or in a mounted file.
+What a local run adds over GitHub is heavy testing against services started in the job, with values generated for the run.
+A test that cannot use a stand-in skips.
+
+### Every suite runs locally
+
+`env:` in `.istarci.yml` turns the integration and end-to-end suites on, for the local runs only.
+The GitHub pipeline sets none of these variables, so it runs what it did.
+
+- `E2E_ENABLED`: the end-to-end suite, which also makes `ci.yaml` run `scripts/prepare_e2e.sh` for the indexes and the browser.
+- `TEST_AUTHENTICATION_MODE=local`: the Firebase secrets are placeholders.
+
+The tests whose subject is a live provider skip, `TEST_LIVE_PROVIDERS` being `false` under `vars:`, which `ci.yaml` reads with `!= 'false'`, since IstarCI's `||` takes the string `false` for a false value, unlike GitHub.
+The job gets a clone of the commit, so neither `Local.runsettings` nor `appsettings.Development.json`, both gitignored, is in it.
 
 A pipeline IstarCI reads wrongly is reported in `devpro/istarci`, with the workflow file and the job concerned.
 
@@ -63,9 +80,20 @@ Sonar loses the nullable context in Razor-generated code, so it reports every `!
 It looks like S8970 but applies to plain `.cs` files, and it can be real.
 The `!` in `TvTimeImportService.cs` stays: removing it reintroduces `CS8601`, since `[MaybeNullWhen(false)]` does not flow through the open generic `TModel`.
 
-### S107 on the import merge
+### An accepted finding is suppressed where it is
 
-The import engine takes one `OwnedItemImportAdapter<TModel, TRequestItem>` rather than six separate delegates, which keeps its generic-engine-over-delegates design within the parameter count.
+A C# finding accepted by design is suppressed on its own line or member, with the reason beside it, and a JavaScript one with `NOSONAR`.
+No file leaves the analysis or the coverage, and no rule is turned off, so the same finding elsewhere is still reported.
+
+### S107
+
+The imports group their parameters: `OwnedItemImportAdapter`, `OwnedItemRepositorySet`, `ReferenceRepositorySet`, and `CollectionImport` in `ReferenceDataImportService`.
+Constructors taking their dependencies, and methods whose delegates are the only difference between two domains, keep theirs.
+
+### S5693 on the upload pages
+
+Each page passes an explicit limit to `OpenReadStream`, above Sonar's 8 MB default, and each API endpoint enforces its own on the request.
+Neither `SuppressMessage` nor a pragma has an effect in a `.razor` file, so `SonarQube.Analysis.xml` names the five pages.
 
 ### ASP0025
 

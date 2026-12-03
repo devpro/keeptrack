@@ -18,11 +18,14 @@ No `docker run` and no `docker pull` of any image not published by Docker or by 
 Security scanners are invoked as locally installed binaries, never containerised.
 A tool with no local install path is left unwired and recorded in `docs/backlog.md`.
 
-**Linters are never run by an agent, and never imitated by hand.**
-No `markdownlint`, no `yamllint`, no formatter (the owner applies `npx neatmd .` to Markdown), no `npx` invocation of any of them.
+**An agent writes Markdown that is already correct, and never runs a linter for YAML or Markdown.**
+No `markdownlint`, no `yamllint`, no `npx` invocation of any of them, since IstarCI's `markup-lint` job runs them on every commit, and an agent fixes what that job reports against its own changes.
 Reading a lint configuration and reshaping text to fit it, or rewrapping a paragraph so a tool would be quieter, is the same thing as running the linter.
-An agent that notices prose a linter might flag says so in its report and changes nothing.
 Test commands are not linters.
+
+**neatmd, the owner's own formatter, is not a linter, and finds format issues before a commit.**
+If it is installed, as the npm package or the local repository, an agent runs `node ~/repos/neatmd/bin/cli.js --check <files>` after editing Markdown.
+It reads what a change would be with `-o <file>`, applies the changes that are right, and reports a wrong one as a neatmd issue instead of applying it.
 
 **Every command runs in the foreground, and the agent waits for it.**
 No background command, no subagent, no fork, no parallel task, even for a long command.
@@ -33,8 +36,13 @@ Anything else is replaced by an explicit command that downloads the official rel
 
 **IstarCI is recommended but optional, and runs from its package.**
 The CI is the GitHub Actions pipeline, which IstarCI only runs locally first.
-`task ci:setup`, `task ci` and `task ci:logs` use the installed `@devpro/istarci` package, and a clone of IstarCI is for developing IstarCI only (`task ci:from-clone`).
-A run starts by itself on every commit, so an agent never starts one: after committing it reads the result with `task ci` and, on a failure, `task ci:logs`.
+`task ci:setup`, `task ci`, `task ci:wait` and `task ci:logs` use the installed `@devpro/istarci` package, and a clone of IstarCI is for developing IstarCI only (`task ci:from-clone`).
+A local run never receives a secret, not even a low-value one: a test needing a service gets a local stand-in, or skips.
+**An agent never loads `Local.runsettings`, nor sets `TEST_LIVE_PROVIDERS=true`**: every package a test loads can read what its process holds.
+If IstarCI is installed, as the npm package or the local repository, its daemon runs the pipeline on every commit by itself, linters and Sonar included, so an agent never starts a run.
+After committing, an agent waits for the result with `istarci wait` (or `task ci:wait`), which waits for the run of `HEAD` and prints the log of each failed job.
+It never polls `task ci` in a loop.
+The `pre-push` hook gates a push on the same run.
 
 **The harness is Node.js and bash only.**
 Python scripts or code is not allowed.
@@ -44,7 +52,11 @@ Tests are written before the implementation and versioned as the source of truth
 A regression test is seen failing for the stated reason before the fix, a refactor of untested code gets its test first, seen green against the unmodified code.
 
 **Preserve existing comments and formatting when editing a file.**
-Commit only when asked, and never push.
+
+**Commit only when asked, and never push.**
+A branch is created only when a commit is asked for and the checkout is on `main`, and then it is a feature branch.
+A commit never names the agent, for example Claude, so it has no `Co-Authored-By` line for it.
+The first line of a commit message is short and summarizes the change, then an empty line, then the detailed description of the changes.
 
 **Documentation is as short as possible, and headers stay.**
 Short documentation still has sections.
@@ -53,20 +65,27 @@ It keeps what is needed to understand the code: why it is shaped this way and th
 ## Writing style
 
 These are hard rules too.
-They apply to Markdown, code comments, commit messages, chat replies, error message strings and any prose in scripts.
+They apply to Markdown, code comments, commit messages, chat replies, command output, input descriptions, error message strings and any prose in scripts.
 They are the repository's conventions, applied by default: a report states what the repository does, never presents a convention as the reader's request.
+
+**Natural, simple English, in the style of ASD-STE100.**
+Short sentences in the active voice, with common words.
 
 **One thought per line.**
 Every sentence starts on its own line, and the renderer joins them back into a paragraph, so a diff shows only the sentence that changed.
-A sentence that runs long may continue on the next line at a clause boundary, never mid-clause and never to fit a width.
-There is no maximum line length.
+A sentence that runs long may continue on the next line at a clause boundary ("so", "and", ","), never mid-clause.
+Lines follow `.editorconfig`: at most 240 characters in Markdown, and 180 in YAML and code.
 
 **A comment says why, not what, and the why is timeless.**
 The code says what it does.
 A comment records only what cannot be read off it: the failure it prevents, the constraint that made the obvious shape wrong, the alternative rejected and why.
 It is written as if it had always been so: never "used to", never "this replaced", never the story of the session that produced it.
-"Filters the parent id with `Eq`, since MongoDB allows one `$text` per query" earns its place, "filter by parent" does not.
+"filters the parent id with `Eq`, since MongoDB allows one `$text` per query" earns its place, "filter by parent" does not.
 A comment that would restate the member name, or a paragraph that walks through the method below it, is left out.
+
+**A code comment starts with a verb in lower case, with no full stop at the end of a single sentence.**
+"sets X for Y", "uses X, because Y", "does X, so that Y".
+Not "Read by X as Y, the Z being W".
 
 **Never use the em dash (`—`) or the en dash (`–`), nor a spaced hyphen standing in for one.**
 Use a colon when introducing an explanation, a comma when joining clauses, or a full stop and a new sentence.
@@ -106,18 +125,25 @@ dotnet run --project src/BlazorApp   # https://localhost:7042/
 dotnet test --project test/WebApi.UnitTests/WebApi.UnitTests.csproj
 dotnet test --filter-method "Keeptrack.WebApi.UnitTests.Services.WatchNextServiceTest.ComputeInProgressShows_*"
 
-eval "$(node scripts/load-runsettings.js)"
 dotnet test --project test/WebApi.IntegrationTests/WebApi.IntegrationTests.csproj --filter-method "*WishlistResourceTest*"
+
+E2E_ENABLED=true TEST_AUTHENTICATION_MODE=local dotnet test   # every suite, end-to-end included, before a commit
 ```
 
-Integration tests need MongoDB and Firebase test credentials from `Local.runsettings`, loaded by the script above, since `--settings Local.runsettings` runs zero tests.
-Those values are never converted into `NAME=value` lines and sourced: [CONTRIBUTING.md](CONTRIBUTING.md#tests) explains both.
+**Every test runs locally before a commit that can affect them, then IstarCI runs on the commit.**
+A change to documentation or to `labs/` alone needs no run.
+The filtered runs above are for the loop while writing a test.
+IstarCI runs every suite (see `.istarci.yml`), and the tests of a live provider skip in both.
+
+Integration tests need MongoDB, and authenticate locally with a key generated for the run.
+A live provider or Firebase run is the owner's: [CONTRIBUTING.md](CONTRIBUTING.md#tests) explains both.
 
 ## Where to read before changing
 
 File                                             | Read before changing
 -------------------------------------------------|------------------------------------------------------------------------------------------------------------------------
 [Architecture](docs/architecture.md)             | A controller, error handling, a background job, authorization, the free tier, an admin setting, an outbound HTTP client
+[Authentication](docs/authentication.md)         | Sign-in, a token claim, the authentication mode, or a test identity
 [Data model](docs/data-model.md)                 | A model, entity, DTO, mapper, repository filter, index or stored field name, or when adding a trackable type
 [Blazor UI](docs/blazor-ui.md)                   | A page, a list filter, persisted state, a shared component, styles or icons
 [Collections](docs/collections.md)               | Ownership, gear, collectibles, playlists, Wishlist, Watch Next, Quick Add, user preferences
@@ -152,3 +178,4 @@ The owner has zero tolerance for bad design or duplicated algorithms, for new an
 - Primary constructors are the norm for controllers, repositories and API clients.
 - Nullable reference types are on across `src`, with `required` for non-nullable properties with no sensible default.
 - Public `WebApi.Contracts` DTOs and controllers carry XML doc comments, which feed the OpenAPI/Scalar docs.
+- A log line is a `[LoggerMessage]` method, see [Architecture](docs/architecture.md#logging).

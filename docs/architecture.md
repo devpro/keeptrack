@@ -47,6 +47,12 @@ Resolution, the detail page's check and an admin unlink write the link through a
 
 A missing item is a 404 at every layer, never the error page: see [Blazor UI](blazor-ui.md#missing-pages-and-missing-items).
 
+## Logging
+
+Every log line is a `[LoggerMessage]` method declared in the class that logs it, never an `ILogger` extension call such as `LogInformation`.
+The generated method formats nothing and boxes nothing when its level is off, which is what CA1873 asks for.
+A value built only for a log line, such as a join, is built inside `if (logger.IsEnabled(...))`, since a call argument is evaluated before the generated method checks the level.
+
 ## Outbound calls
 
 Every third-party client chains `.AddStandardResilienceHandler()` on its `AddHttpClient<...>()` registration, a new one included, never a hand-rolled retry (`ExternalProviderResilienceTest`).
@@ -71,9 +77,9 @@ A background service still catches what it can anticipate.
 
 ## Authentication and authorization
 
-- Firebase authenticates: a cookie in `BlazorApp`, a JWT bearer validated against Firebase in `WebApi`, and `AuthenticationTokenHandler` attaches the bearer to outgoing API calls.
+- Firebase or local sign-in authenticates (see [Authentication](authentication.md)): a cookie in `BlazorApp`, a JWT bearer in `WebApi`, and `AuthenticationTokenHandler` attaches the bearer to outgoing API calls.
 - Authorization is policy based: `AdminOnly` is `RequireClaim("role", "admin")` and `MemberOnly` is `RequireClaim("role", "member", "admin")`, registered with `AddAuthorizationBuilder()` in both `Program.cs` files.
-  Firebase sends a plain `role` claim, which `BlazorApp`'s `AuthenticationController` copies into the cookie principal at sign-in (`FirebaseClaimsBuilder`).
+  The token carries a plain `role` claim, which `BlazorApp` copies into the cookie principal at sign-in (`SessionClaimsBuilder`).
 - **Gotcha: `AddJwtBearer` sets `MapInboundClaims = false`**, otherwise the handler renames short JWT claim names to legacy `ClaimTypes.*` URIs and `RequireClaim("role", ...)` never matches.
   A new custom claim is checked against this, and it is also what keeps the `email` claim readable for [collection sharing](sharing.md).
 

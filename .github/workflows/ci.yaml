@@ -32,21 +32,21 @@ permissions:
 jobs:
   markup-lint:
     name: Markup
-    uses: devpro/github-workflow-parts/.github/workflows/reusable-markup-lint.yml@1c7f098dd14618eeb1a5080b60eaf07c3a12c3c4
+    uses: devpro/github-workflow-parts/.github/workflows/reusable-markup-lint.yml@3383097f9def1240f0da277934cd3b8af5e88a9b
 
   git-check:
     name: Git
-    uses: devpro/github-workflow-parts/.github/workflows/reusable-git-check.yml@1c7f098dd14618eeb1a5080b60eaf07c3a12c3c4
+    uses: devpro/github-workflow-parts/.github/workflows/reusable-git-check.yml@3383097f9def1240f0da277934cd3b8af5e88a9b
     with:
       paths: 'src test Directory.Build.props Directory.Packages.props *.slnx global.json SonarQube.Analysis.xml'
       version-file: Directory.Build.props
-      workflow-parts-version: 1c7f098dd14618eeb1a5080b60eaf07c3a12c3c4
+      workflow-parts-version: 3383097f9def1240f0da277934cd3b8af5e88a9b
 
   code-quality:
     name: Code
     needs: git-check
     if: needs.git-check.outputs.changed == 'true' || (github.event_name == 'workflow_dispatch' && inputs.run-code-quality)
-    uses: devpro/github-workflow-parts/.github/workflows/reusable-dotnet-quality.yml@1c7f098dd14618eeb1a5080b60eaf07c3a12c3c4
+    uses: devpro/github-workflow-parts/.github/workflows/reusable-dotnet-quality.yml@3383097f9def1240f0da277934cd3b8af5e88a9b
     with:
       # TODO: need a safe solution for service account json content
       #
@@ -62,9 +62,8 @@ jobs:
       # Firebase__WebAppConfiguration__ProjectId=${{ secrets.FIREBASE_PROJECTID }}
       # Firebase__ServiceAccount=${{ secrets.FIREBASE_SERVICEACCOUNT }}
       custom-commands: |
-        echo "Initialize database (indexes, tenants & users)"
-        echo "TODO (MONGODB_URI="mongodb://localhost:27017/keeptrack_dev" ./scripts/...)"
-      dotnet-test-args: "--report-xunit-trx --coverage --coverage-output-format cobertura ${{ vars.DOTNET_TEST_EXTRA_ARGS }}"
+        if [ "$E2E_ENABLED" = "true" ]; then ./scripts/prepare_e2e.sh; fi
+      dotnet-test-args: "--report-xunit-trx --coverage --coverage-output-format cobertura"
       extra-vars: |
         AllowedOrigins__0=5207
         AllowedOrigins__1=7042
@@ -73,6 +72,7 @@ jobs:
         Infrastructure__MongoDB__ConnectionString=mongodb://localhost:27017
         Infrastructure__MongoDB__DatabaseName=keeptrack_ci
         Logging__LogLevel__Keeptrack=Debug
+        TEST_LIVE_PROVIDERS=${{ vars.TEST_LIVE_PROVIDERS != 'false' }}
       fossa-enabled: ${{ vars.FOSSA_ENABLED != 'false' }}
       mongodb-enabled: true
       sonar-enabled: true
@@ -83,7 +83,7 @@ jobs:
       sonar-project-key: ${{ vars.SONAR_PROJECT_KEY }}
       sonar-project-name: Keeptrack
       sonar-settings-file: SonarQube.Analysis.xml
-      workflow-parts-version: 1c7f098dd14618eeb1a5080b60eaf07c3a12c3c4
+      workflow-parts-version: 3383097f9def1240f0da277934cd3b8af5e88a9b
     secrets:
       fossa-api-key: ${{ secrets.FOSSA_API_KEY }}
       sonar-token: ${{ secrets.SONAR_TOKEN }}
@@ -118,10 +118,10 @@ jobs:
           - name: "Web Api"
             image-name: "keeptrack-webapi"
             image-definition: "src/WebApi/Dockerfile"
-    uses: devpro/github-workflow-parts/.github/workflows/reusable-container-scan.yml@1c7f098dd14618eeb1a5080b60eaf07c3a12c3c4
+    uses: devpro/github-workflow-parts/.github/workflows/reusable-container-scan.yml@3383097f9def1240f0da277934cd3b8af5e88a9b
     with:
       image-definition: ${{ matrix.image-definition }}
       image-name: ${{ matrix.image-name }}
       image-path: ${{ vars.CONTAINER_REGISTRY_PATH }}
       image-tag: "${{ needs.git-check.outputs.version-major-minor }}.${{ github.run_id }}"
-      workflow-parts-version: 1c7f098dd14618eeb1a5080b60eaf07c3a12c3c4
+      workflow-parts-version: 3383097f9def1240f0da277934cd3b8af5e88a9b

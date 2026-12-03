@@ -21,7 +21,7 @@ namespace Keeptrack.WebApi.IntegrationTests.Resources;
 /// </para>
 /// </summary>
 public class ReferenceDataAdminResourceTest(ProviderlessWebAppFactory factory)
-    : ResourceTestBase(factory), IClassFixture<ProviderlessWebAppFactory>
+    : ResourceTestBase<ProviderlessWebAppFactory>(factory)
 {
     [Fact]
     public async Task GetUnresolved_WithAdminRole_IsOk()

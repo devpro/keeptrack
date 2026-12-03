@@ -9,7 +9,7 @@ namespace Keeptrack.WebApi.IntegrationTests.Hosting;
 
 /// <summary>
 /// Records the titles whose automatic reference match got no usable answer from its provider, read off the server's own log lines:
-/// the warning each controller's <c>OnCreatedAsync</c> logs when the background match throws on the provider,
+/// the warning <c>BackgroundReferenceMatch</c> logs when the match started on a creation or an import throws on the provider,
 /// and the line <c>ReferenceEnrichmentService</c> logs when the provider answers no candidate at all, on creation or through "check for reference match".
 /// <para>
 /// The background match is fire-and-forget, and an empty answer is a normal 200, so those lines are the only trace of either:

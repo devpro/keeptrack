@@ -18,7 +18,7 @@ namespace Keeptrack.WebApi.ReferenceData;
 /// Every failure becomes <see cref="OmdbLookupResult.NotAttempted"/>, since an exhausted key answers 401, and a throw would turn admin linking and Explore's add into 500s.
 /// </para>
 /// </summary>
-public class OmdbClient(HttpClient http, OmdbSettings settings, IOmdbCallBudget budget, ILogger<OmdbClient> logger) : IOmdbClient
+public partial class OmdbClient(HttpClient http, OmdbSettings settings, IOmdbCallBudget budget, ILogger<OmdbClient> logger) : IOmdbClient
 {
     public async Task<OmdbLookupResult> GetRatingAsync(string imdbId, OmdbCallPriority priority, CancellationToken cancellationToken = default)
     {
@@ -39,7 +39,7 @@ public class OmdbClient(HttpClient http, OmdbSettings settings, IOmdbCallBudget 
 
             if (!response.IsSuccessStatusCode)
             {
-                logger.LogWarning("OMDb returned {StatusCode} for imdb id {ImdbId}; skipping the IMDb rating.", (int)response.StatusCode, imdbId);
+                LogUnexpectedStatus(logger, (int)response.StatusCode, imdbId);
                 return OmdbLookupResult.NotAttempted;
             }
 
@@ -54,13 +54,13 @@ public class OmdbClient(HttpClient http, OmdbSettings settings, IOmdbCallBudget 
         // connection failures, timeouts, an open circuit, and a non-JSON page from a proxy
         catch (Exception ex) when (ex is HttpRequestException or TimeoutRejectedException or BrokenCircuitException or JsonException or NotSupportedException)
         {
-            logger.LogWarning(ex, "OMDb lookup failed for imdb id {ImdbId}; skipping the IMDb rating.", imdbId);
+            LogLookupFailed(logger, ex, imdbId);
             return OmdbLookupResult.NotAttempted;
         }
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
             // a timeout of the resilience pipeline, while the caller's own cancellation propagates, or a background service shutting down would look completed
-            logger.LogWarning(ex, "OMDb lookup timed out for imdb id {ImdbId}; skipping the IMDb rating.", imdbId);
+            LogLookupTimedOut(logger, ex, imdbId);
             return OmdbLookupResult.NotAttempted;
         }
     }
@@ -75,11 +75,11 @@ public class OmdbClient(HttpClient http, OmdbSettings settings, IOmdbCallBudget 
         var error = payload?.Error ?? "no error message";
         if (error.Contains("limit", StringComparison.OrdinalIgnoreCase))
         {
-            logger.LogWarning("OMDb daily request limit reached ({Error}); IMDb lookups stop until the next UTC day.", error);
+            LogDailyLimitReached(logger, error);
         }
         else
         {
-            logger.LogError("OMDb rejected the configured API key ({Error}); IMDb lookups are disabled until the next UTC day.", error);
+            LogApiKeyRejected(logger, error);
         }
 
         await budget.MarkLimitReachedAsync(cancellationToken);
@@ -101,6 +101,21 @@ public class OmdbClient(HttpClient http, OmdbSettings settings, IOmdbCallBudget 
     /// <summary>Parses OMDb's vote count, formatted with thousands separators ("1,950,000") or "N/A".</summary>
     private static int? ParseVotes(string? votes) =>
         int.TryParse(votes, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "OMDb returned {StatusCode} for imdb id {ImdbId}; skipping the IMDb rating.")]
+    private static partial void LogUnexpectedStatus(ILogger logger, int statusCode, string imdbId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "OMDb lookup failed for imdb id {ImdbId}; skipping the IMDb rating.")]
+    private static partial void LogLookupFailed(ILogger logger, Exception exception, string imdbId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "OMDb lookup timed out for imdb id {ImdbId}; skipping the IMDb rating.")]
+    private static partial void LogLookupTimedOut(ILogger logger, Exception exception, string imdbId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "OMDb daily request limit reached ({Error}); IMDb lookups stop until the next UTC day.")]
+    private static partial void LogDailyLimitReached(ILogger logger, string? error);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "OMDb rejected the configured API key ({Error}); IMDb lookups are disabled until the next UTC day.")]
+    private static partial void LogApiKeyRejected(ILogger logger, string? error);
 
     private sealed class OmdbResponse
     {
