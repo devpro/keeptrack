@@ -15,7 +15,7 @@ namespace Keeptrack.WebApi.IntegrationTests.Resources;
 /// Local tokens also allow what one Firebase test account cannot: a member and a free account, to prove the policies reject them.
 /// </summary>
 public class LocalAuthenticationResourceTest(LocalAuthenticationWebAppFactory factory)
-    : ResourceTestBase(factory), IClassFixture<LocalAuthenticationWebAppFactory>
+    : ResourceTestBase<LocalAuthenticationWebAppFactory>(factory)
 {
     private const string CarEndpoint = "api/cars";
 

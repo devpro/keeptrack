@@ -13,8 +13,9 @@ using Xunit;
 
 namespace Keeptrack.WebApi.IntegrationTests.Resources;
 
-public abstract class ResourceTestBase(KestrelWebAppFactory<Program> factory)
-    : DatabaseTestBase(factory)
+public abstract class ResourceTestBase<TFactory>(TFactory factory)
+    : DatabaseTestBase<TFactory>(factory)
+    where TFactory : KestrelWebAppFactory<Program>
 {
     private const string MediaTypeJson = "application/json";
 
@@ -248,3 +249,9 @@ public abstract class ResourceTestBase(KestrelWebAppFactory<Program> factory)
         return document.RootElement.GetProperty("sub").GetString()!;
     }
 }
+
+/// <summary>
+/// The base for a resource test hosted by the standard factory, see <see cref="DatabaseTestBase"/>.
+/// </summary>
+public abstract class ResourceTestBase(KestrelWebAppFactory<Program> factory)
+    : ResourceTestBase<KestrelWebAppFactory<Program>>(factory);

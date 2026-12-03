@@ -22,6 +22,8 @@ Mapper validation is compile-time (Mapperly diagnostics), not a test.
 - `ResourceTestBase` gives typed HTTP helpers, `Authenticate()` (the run's own identity), `AuthenticateWith(token)` and `AuthenticatedUserId`.
 - **Every fixture uses `KestrelWebAppFactory<Program>`**, which sets `Features:IsReferenceSyncEnabled` to `false` through `ConfigureAppConfiguration` (`UseSetting` does not work with a top-level-statement `Program.cs`),
   or the host fires real provider calls at startup.
+- **A class hosted by a derived factory derives from `ResourceTestBase<TFactory>` or `DatabaseTestBase<TFactory>`**, which declare the fixture the class consumes.
+  An extra `IClassFixture` beside the base's would build a second, unused factory (xUnit1033).
 - `TvTimeFixtureZipBuilder` builds a synthetic export in memory, and a real personal export is never committed.
 - **A test whose subject is a live provider calls it through `GetThroughLiveProviderAsync`/`PostNoContentThroughLiveProviderAsync`**, which skip on a 502 and on nothing wider,
   as in `BookProviderSearchAndLinkResourceTest`'s `[Theory]` over several providers.

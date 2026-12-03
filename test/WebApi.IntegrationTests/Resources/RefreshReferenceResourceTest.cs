@@ -280,7 +280,7 @@ public class RefreshReferenceResourceTest(KestrelWebAppFactory<Program> factory)
     /// </para>
     /// <para>
     /// Real IGDB, since nothing local can answer this, and a fake provider would prove only that the plumbing compiles.
-    /// Skips rather than fails on a 502 (see <see cref="ResourceTestBase.GetThroughLiveProviderAsync{T}"/>).
+    /// Skips rather than fails on a 502 (see <see cref="ResourceTestBase{TFactory}.GetThroughLiveProviderAsync{T}"/>).
     /// </para>
     /// </summary>
     [Fact]

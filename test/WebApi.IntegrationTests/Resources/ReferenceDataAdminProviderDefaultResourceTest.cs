@@ -13,7 +13,7 @@ namespace Keeptrack.WebApi.IntegrationTests.Resources;
 /// proving the admin provider picker's default follows <c>ReferenceData:VideoGameProvider</c> rather than <c>ReferenceClientRegistry.All</c>'s order.
 /// </summary>
 public class ReferenceDataAdminProviderDefaultResourceTest(RawgDefaultVideoGameWebAppFactory factory)
-    : ResourceTestBase(factory), IClassFixture<RawgDefaultVideoGameWebAppFactory>
+    : ResourceTestBase<RawgDefaultVideoGameWebAppFactory>(factory)
 {
     [Fact]
     public async Task GetProviders_MarksTheConfiguredDefault_EvenWhenItIsNotFirstInRegistrationOrder()

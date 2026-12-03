@@ -23,15 +23,16 @@ namespace Keeptrack.WebApi.IntegrationTests.Resources;
 /// "Create two items, then open the try" would leak its fixtures whenever the second create failed, and registering at creation has no such gap.
 /// </para>
 /// </summary>
-public abstract class DatabaseTestBase(KestrelWebAppFactory<Program> factory)
-    : IClassFixture<KestrelWebAppFactory<Program>>, IAsyncLifetime
+public abstract class DatabaseTestBase<TFactory>(TFactory factory)
+    : IClassFixture<TFactory>, IAsyncLifetime
+    where TFactory : KestrelWebAppFactory<Program>
 {
     private readonly List<Func<Task>> _cleanups = [];
 
     /// <summary>
     /// Exposes the factory to subclasses needing a DI scope (to seed data through a repository), rather than a second capture of the same constructor parameter.
     /// </summary>
-    protected KestrelWebAppFactory<Program> Factory => factory;
+    protected TFactory Factory => factory;
 
     /// <summary>
     /// Registers an action that undoes something this test created.
@@ -119,3 +120,10 @@ public abstract class DatabaseTestBase(KestrelWebAppFactory<Program> factory)
         }
     }
 }
+
+/// <summary>
+/// The base for a test class hosted by the standard factory.
+/// A class needing another host derives from <see cref="DatabaseTestBase{TFactory}"/> with that factory, so it declares only the fixture it consumes.
+/// </summary>
+public abstract class DatabaseTestBase(KestrelWebAppFactory<Program> factory)
+    : DatabaseTestBase<KestrelWebAppFactory<Program>>(factory);
