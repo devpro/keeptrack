@@ -35,20 +35,7 @@ public class TvShowController(
     /// </summary>
     protected override Task OnCreatedAsync(TvShowModel model)
     {
-        var title = model.Title;
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                using var scope = scopeFactory.CreateScope();
-                var scopedEnrichmentService = scope.ServiceProvider.GetRequiredService<ReferenceEnrichmentService>();
-                await scopedEnrichmentService.TryAutoResolveTvShowAsync(model);
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "Background reference-data match failed for TV show '{Title}'.", title);
-            }
-        });
+        BackgroundReferenceMatch.Start<ReferenceEnrichmentService>(scopeFactory, logger, "TV show", model.Title, service => service.TryAutoResolveTvShowAsync(model));
         return Task.CompletedTask;
     }
 

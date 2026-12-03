@@ -168,7 +168,7 @@ public partial class ReferenceEnrichmentService(
         var candidates = await search;
         if (candidates.Count == 0)
         {
-            logger.LogInformation("Automatic reference-data match found no candidate for {ItemType} '{Title}'.", itemType, title);
+            LogNoCandidate(logger, itemType, title);
         }
 
         return candidates;
@@ -237,4 +237,8 @@ public partial class ReferenceEnrichmentService(
     /// Null when the reference has none, so nothing is overwritten with nothing.
     /// </summary>
     private static string? JoinGenres(List<string> genres) => genres.Count > 0 ? string.Join(", ", genres) : null;
+
+    // keeps the format prefix and the Title name, which the integration suite's AutomaticMatchFailureLog reads to recognise a provider outage
+    [LoggerMessage(Level = LogLevel.Information, Message = "Automatic reference-data match found no candidate for {ItemType} '{Title}'.")]
+    private static partial void LogNoCandidate(ILogger logger, string itemType, string title);
 }

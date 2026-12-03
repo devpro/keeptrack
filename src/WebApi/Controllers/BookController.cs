@@ -33,20 +33,7 @@ public class BookController(
     /// </summary>
     protected override Task OnCreatedAsync(BookModel model)
     {
-        var title = model.Title;
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                using var scope = scopeFactory.CreateScope();
-                var scopedEnrichmentService = scope.ServiceProvider.GetRequiredService<ReferenceEnrichmentService>();
-                await scopedEnrichmentService.TryAutoResolveBookAsync(model);
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "Background reference-data match failed for book '{Title}'.", title);
-            }
-        });
+        BackgroundReferenceMatch.Start<ReferenceEnrichmentService>(scopeFactory, logger, "book", model.Title, service => service.TryAutoResolveBookAsync(model));
         return Task.CompletedTask;
     }
 

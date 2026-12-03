@@ -32,20 +32,7 @@ public class AlbumController(
     /// </summary>
     protected override Task OnCreatedAsync(AlbumModel model)
     {
-        var title = model.Title;
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                using var scope = scopeFactory.CreateScope();
-                var scopedEnrichmentService = scope.ServiceProvider.GetRequiredService<ReferenceEnrichmentService>();
-                await scopedEnrichmentService.TryAutoResolveAlbumAsync(model);
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "Background reference-data match failed for album '{Title}'.", title);
-            }
-        });
+        BackgroundReferenceMatch.Start<ReferenceEnrichmentService>(scopeFactory, logger, "album", model.Title, service => service.TryAutoResolveAlbumAsync(model));
         return Task.CompletedTask;
     }
 

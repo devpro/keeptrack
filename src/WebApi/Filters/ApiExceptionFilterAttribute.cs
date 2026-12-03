@@ -12,7 +12,7 @@ namespace Keeptrack.WebApi.Filters;
 /// </para>
 /// </summary>
 [AttributeUsage(AttributeTargets.Class)]
-public sealed class ApiExceptionFilterAttribute(ILogger<ApiExceptionFilterAttribute> logger) : ExceptionFilterAttribute
+public sealed partial class ApiExceptionFilterAttribute(ILogger<ApiExceptionFilterAttribute> logger) : ExceptionFilterAttribute
 {
     /// <inheritdoc />
     public override void OnException(ExceptionContext context)
@@ -30,7 +30,7 @@ public sealed class ApiExceptionFilterAttribute(ILogger<ApiExceptionFilterAttrib
         // Logged here so a failed request, notably a failing provider call, leaves a server-side trail rather than only an error in the browser.
         // An upstream failure logs as a warning: worth a trail, but not this application erroring.
         var level = statusCode == StatusCodes.Status502BadGateway ? LogLevel.Warning : LogLevel.Error;
-        logger.Log(level, context.Exception, "Unhandled exception in {Path}: {Message}", context.HttpContext.Request.Path, message);
+        LogUnhandledException(logger, level, context.Exception, context.HttpContext.Request.Path, message);
 
         context.Result = new JsonResult(new { error = message });
         context.HttpContext.Response.StatusCode = statusCode;
@@ -60,4 +60,7 @@ public sealed class ApiExceptionFilterAttribute(ILogger<ApiExceptionFilterAttrib
         BrokenCircuitException => "The external provider is failing repeatedly, so calls to it are paused for a short while.",
         _ => exception.Message
     };
+
+    [LoggerMessage(Message = "Unhandled exception in {Path}: {Message}")]
+    private static partial void LogUnhandledException(ILogger logger, LogLevel level, Exception exception, PathString path, string message);
 }

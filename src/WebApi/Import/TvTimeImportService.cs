@@ -340,27 +340,12 @@ public class TvTimeImportService(
         string.Join('\n', comments.OrderBy(c => c.CreatedAt).Select(c => $"{c.CreatedAt:yyyy-MM-dd}: {c.Comment}"));
 
     /// <summary>
-    /// A best-effort background reference match for an imported show, started on its own DI scope rather than awaited,
-    /// so a bulk import does not wait on a chain of TMDB calls per item.
-    /// Like <c>TvShowController.OnCreatedAsync</c>.
+    /// A best-effort background reference match for an imported show (see <see cref="BackgroundReferenceMatch"/>).
     /// One show's failed lookup never fails the rest of the import.
     /// </summary>
     private Task TryEnrichShowAsync(TvShowModel show)
     {
-        var title = show.Title;
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                using var scope = scopeFactory.CreateScope();
-                var enrichmentService = scope.ServiceProvider.GetRequiredService<ReferenceEnrichmentService>();
-                await enrichmentService.TryAutoResolveTvShowAsync(show);
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "Reference-data match failed for imported TV show '{Title}'.", title);
-            }
-        });
+        BackgroundReferenceMatch.Start<ReferenceEnrichmentService>(scopeFactory, logger, "imported TV show", show.Title, service => service.TryAutoResolveTvShowAsync(show));
         return Task.CompletedTask;
     }
 
@@ -369,20 +354,7 @@ public class TvTimeImportService(
     /// </summary>
     private Task TryEnrichMovieAsync(MovieModel movie)
     {
-        var title = movie.Title;
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                using var scope = scopeFactory.CreateScope();
-                var enrichmentService = scope.ServiceProvider.GetRequiredService<ReferenceEnrichmentService>();
-                await enrichmentService.TryAutoResolveMovieAsync(movie);
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "Reference-data match failed for imported movie '{Title}'.", title);
-            }
-        });
+        BackgroundReferenceMatch.Start<ReferenceEnrichmentService>(scopeFactory, logger, "imported movie", movie.Title, service => service.TryAutoResolveMovieAsync(movie));
         return Task.CompletedTask;
     }
 

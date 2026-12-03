@@ -71,7 +71,7 @@ public partial class ReferenceEnrichmentService
         // a shutdown is not a provider failure, and swallowing it would walk the rest of the pass against a container being disposed
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            logger.LogWarning(exception, "Open Library rating lookup failed for ISBN {Isbn}; the book keeps the linking provider's data and whatever rating was already known.", isbn);
+            LogOpenLibraryRatingFailed(logger, exception, isbn);
             KeepKnownRating();
         }
 
@@ -341,4 +341,9 @@ public partial class ReferenceEnrichmentService
         await bookRepository.SetReferenceRatingAsync(saved.Id!, ratingValue, ratingScale, ratingSource);
         return (saved, true);
     }
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Open Library rating lookup failed for ISBN {Isbn}; the book keeps the linking provider's data and whatever rating was already known.")]
+    private static partial void LogOpenLibraryRatingFailed(ILogger logger, Exception exception, string? isbn);
 }

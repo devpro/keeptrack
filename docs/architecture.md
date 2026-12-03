@@ -47,6 +47,12 @@ Resolution, the detail page's check and an admin unlink write the link through a
 
 A missing item is a 404 at every layer, never the error page: see [Blazor UI](blazor-ui.md#missing-pages-and-missing-items).
 
+## Logging
+
+Every log line is a `[LoggerMessage]` method declared in the class that logs it, never an `ILogger` extension call such as `LogInformation`.
+The generated method formats nothing and boxes nothing when its level is off, which is what CA1873 asks for.
+A value built only for a log line, such as a join, is built inside `if (logger.IsEnabled(...))`, since a call argument is evaluated before the generated method checks the level.
+
 ## Outbound calls
 
 Every third-party client chains `.AddStandardResilienceHandler()` on its `AddHttpClient<...>()` registration, a new one included, never a hand-rolled retry (`ExternalProviderResilienceTest`).

@@ -13,7 +13,7 @@ namespace Keeptrack.WebApi.ReferenceData;
 /// </summary>
 // Each parameter is a dependency the container resolves, and a bundle of them would only hide the count.
 #pragma warning disable S107
-public class ExploreCatalogueRefreshService(
+public partial class ExploreCatalogueRefreshService(
     ITmdbClient tmdbClient,
     ReferenceClientRegistry<IVideoGameReferenceClient> videoGameClients,
     ExploreRankings exploreRankings,
@@ -61,7 +61,7 @@ public class ExploreCatalogueRefreshService(
             // one failing ranking does not abort the pass, but a shutdown does, or every remaining ranking would log a disposed-container failure
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                logger.LogError(exception, "Explore catalogue refresh failed for {ItemType}/{Ranking}.", type, ranking);
+                LogRefreshFailed(logger, exception, type, ranking);
             }
         }
 
@@ -106,13 +106,12 @@ public class ExploreCatalogueRefreshService(
 
         if (rank == 0)
         {
-            logger.LogWarning("Explore catalogue refresh for {ItemType}/{Ranking} returned no titles; keeping the previous catalogue.", type, ranking);
+            LogRefreshEmpty(logger, type, ranking);
             return 0;
         }
 
         var dropped = await catalogueRepository.DeleteStaleAsync(type, ranking, passStartedAt);
-        logger.LogInformation(
-            "Explore catalogue refreshed for {ItemType}/{Ranking}: {Ranked} title(s) ranked, {Dropped} dropped out.", type, ranking, rank, dropped);
+        LogRefreshed(logger, type, ranking, rank, dropped);
         return rank;
     }
 
@@ -143,7 +142,7 @@ public class ExploreCatalogueRefreshService(
             var affordable = await omdbCallBudget.GetRemainingAsync(OmdbCallPriority.Background, cancellationToken);
             if (affordable <= 0)
             {
-                logger.LogInformation("IMDb rating backfill skipped for {ItemType}: no OMDb calls left in today's budget.", type);
+                LogBackfillSkipped(logger, type);
                 continue;
             }
 
@@ -186,14 +185,14 @@ public class ExploreCatalogueRefreshService(
                 else if (omdbCallBudget.IsExhausted(OmdbCallPriority.Background))
                 {
                     // nothing left to spend, so every remaining entry would waste a TMDB call
-                    logger.LogInformation("IMDb rating backfill stopped for {ItemType}: today's OMDb budget is spent.", type);
+                    LogBackfillStopped(logger, type);
                     break;
                 }
             }
             // like the ranking catch: one entry may fail, a shutdown is never ignored
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                logger.LogError(exception, "IMDb rating backfill failed for {ItemType} {ExternalId}.", type, entry.ExternalId);
+                LogBackfillFailed(logger, exception, type, entry.ExternalId);
             }
         }
 
@@ -276,6 +275,24 @@ public class ExploreCatalogueRefreshService(
         string? ImageUrl,
         Dictionary<string, double> Ratings,
         Dictionary<string, string> WebUrls);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Explore catalogue refresh failed for {ItemType}/{Ranking}.")]
+    private static partial void LogRefreshFailed(ILogger logger, Exception exception, ExploreItemType itemType, string ranking);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Explore catalogue refresh for {ItemType}/{Ranking} returned no titles; keeping the previous catalogue.")]
+    private static partial void LogRefreshEmpty(ILogger logger, ExploreItemType itemType, string ranking);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Explore catalogue refreshed for {ItemType}/{Ranking}: {Ranked} title(s) ranked, {Dropped} dropped out.")]
+    private static partial void LogRefreshed(ILogger logger, ExploreItemType itemType, string ranking, int ranked, long dropped);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "IMDb rating backfill skipped for {ItemType}: no OMDb calls left in today's budget.")]
+    private static partial void LogBackfillSkipped(ILogger logger, ExploreItemType itemType);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "IMDb rating backfill stopped for {ItemType}: today's OMDb budget is spent.")]
+    private static partial void LogBackfillStopped(ILogger logger, ExploreItemType itemType);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "IMDb rating backfill failed for {ItemType} {ExternalId}.")]
+    private static partial void LogBackfillFailed(ILogger logger, Exception exception, ExploreItemType itemType, string externalId);
 }
 
 /// <summary>

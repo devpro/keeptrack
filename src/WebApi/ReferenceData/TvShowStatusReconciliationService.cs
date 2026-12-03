@@ -20,7 +20,7 @@ namespace Keeptrack.WebApi.ReferenceData;
 /// <see cref="TvShowStatus.Stopped"/> and unset both mean the tenant stopped tracking on purpose,
 /// so the query (<see cref="ITvShowRepository.FindFinishedLinkedShowsAsync"/>) never returns them.
 /// </summary>
-public class TvShowStatusReconciliationService(
+public partial class TvShowStatusReconciliationService(
     ITvShowRepository tvShowRepository,
     IEpisodeRepository episodeRepository,
     ITvShowReferenceRepository tvShowReferenceRepository,
@@ -64,12 +64,12 @@ public class TvShowStatusReconciliationService(
                 }
                 catch (Exception ex)
                 {
-                    logger.LogWarning(ex, "Failed to reconcile status for TV show {TvShowId} (owner {OwnerId})", show.Id, show.OwnerId);
+                    LogReconcileFailed(logger, ex, show.Id, show.OwnerId);
                 }
             }
         }
 
-        if (reopened > 0) logger.LogInformation("Status reconciliation: reopened {Count} finished show(s) as current.", reopened);
+        if (reopened > 0) LogReopened(logger, reopened);
         return reopened;
     }
 
@@ -94,4 +94,10 @@ public class TvShowStatusReconciliationService(
         await tvShowRepository.UpdateAsync(show.Id!, show, show.OwnerId);
         return true;
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to reconcile status for TV show {TvShowId} (owner {OwnerId})")]
+    private static partial void LogReconcileFailed(ILogger logger, Exception exception, string? tvShowId, string ownerId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Status reconciliation: reopened {Count} finished show(s) as current.")]
+    private static partial void LogReopened(ILogger logger, int count);
 }

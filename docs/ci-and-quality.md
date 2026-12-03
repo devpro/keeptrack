@@ -95,11 +95,6 @@ Constructors taking their dependencies, and methods whose delegates are the only
 Each page passes an explicit limit to `OpenReadStream`, above Sonar's 8 MB default, and each API endpoint enforces its own on the request.
 Neither `SuppressMessage` nor a pragma has an effect in a `.razor` file, so `SonarQube.Analysis.xml` names the five pages.
 
-### Informational findings left open
-
-- `CA1873`: the arguments are property reads and small joins on paths that run once per provider call or per pass.
-- `xUnit1033`: the three other factories derive from the fixture their base class declares, and the test class consumes the derived one.
-
 ### ASP0025
 
 Both `Program.cs` files register policies with `AddAuthorizationBuilder().AddPolicy(...)`, and the `AdminOnly`/`MemberOnly` resource tests prove the policies are still enforced.

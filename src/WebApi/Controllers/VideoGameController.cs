@@ -32,20 +32,7 @@ public class VideoGameController(
     /// </summary>
     protected override Task OnCreatedAsync(VideoGameModel model)
     {
-        var title = model.Title;
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                using var scope = scopeFactory.CreateScope();
-                var scopedEnrichmentService = scope.ServiceProvider.GetRequiredService<ReferenceEnrichmentService>();
-                await scopedEnrichmentService.TryAutoResolveVideoGameAsync(model);
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "Background reference-data match failed for video game '{Title}'.", title);
-            }
-        });
+        BackgroundReferenceMatch.Start<ReferenceEnrichmentService>(scopeFactory, logger, "video game", model.Title, service => service.TryAutoResolveVideoGameAsync(model));
         return Task.CompletedTask;
     }
 

@@ -20,7 +20,7 @@ namespace Keeptrack.WebApi.ReferenceData;
     Justification = "One resource under one route: the count groups the actions by the dependencies they share, not by what they serve.")]
 [Authorize(Policy = "AdminOnly")]
 [Route("api/reference-data")]
-public class ReferenceDataAdminController(
+public partial class ReferenceDataAdminController(
     ITvShowRepository tvShowRepository,
     IMovieRepository movieRepository,
     IBookRepository bookRepository,
@@ -169,13 +169,13 @@ public class ReferenceDataAdminController(
                 {
                     // Also in the result, but logged so the collision leaves a server-side trail.
                     // The target holds two reference documents for one work, which the import won't merge on its own.
-                    logger.LogWarning("Reference-data import skipped external id {ExternalId}: another document in this database already claims it.", skipped);
+                    LogImportSkipped(logger, skipped);
                 }
 
                 foreach (var duplicate in summary.PossibleDuplicates)
                 {
                     // Logged for the same reason: two reference documents for one work, which only the admin reconciliation action merges.
-                    logger.LogWarning("Reference-data import created a second document for {Work}: the target already had it under a different provider's id.", duplicate);
+                    LogImportDuplicate(logger, duplicate);
                 }
 
                 await scopedJobStore.CompleteAsync(jobId, ReferenceDataImportStage.Completed, new ReferenceDataImportResultDto
@@ -201,7 +201,7 @@ public class ReferenceDataAdminController(
                 }
                 catch (Exception writeFailure)
                 {
-                    logger.LogWarning(writeFailure, "Could not record that import job {JobId} was interrupted by shutdown.", jobId);
+                    LogImportInterruptionNotRecorded(logger, writeFailure, jobId);
                 }
             }
             catch (Exception ex)
@@ -350,7 +350,7 @@ public class ReferenceDataAdminController(
             }
             catch (Exception writeFailure)
             {
-                logger.LogWarning(writeFailure, "Could not record that sync job {JobId} was interrupted by shutdown.", jobId);
+                LogSyncInterruptionNotRecorded(logger, writeFailure, jobId);
             }
         }
         catch (Exception ex)
@@ -712,4 +712,16 @@ public class ReferenceDataAdminController(
 
         return NoContent();
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Reference-data import skipped external id {ExternalId}: another document in this database already claims it.")]
+    private static partial void LogImportSkipped(ILogger logger, string externalId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Reference-data import created a second document for {Work}: the target already had it under a different provider's id.")]
+    private static partial void LogImportDuplicate(ILogger logger, string work);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not record that import job {JobId} was interrupted by shutdown.")]
+    private static partial void LogImportInterruptionNotRecorded(ILogger logger, Exception exception, Guid jobId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not record that sync job {JobId} was interrupted by shutdown.")]
+    private static partial void LogSyncInterruptionNotRecorded(ILogger logger, Exception exception, Guid jobId);
 }

@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json.Serialization;
 
 namespace Keeptrack.WebApi.ReferenceData;
@@ -31,7 +32,7 @@ public interface IIgdbTokenProvider
 /// That client is apart from IGDB's, having nothing to authenticate with yet.
 /// </para>
 /// </summary>
-public class IgdbTokenProvider(IHttpClientFactory httpClientFactory, IgdbSettings settings, ILogger<IgdbTokenProvider> logger) : IIgdbTokenProvider
+public partial class IgdbTokenProvider(IHttpClientFactory httpClientFactory, IgdbSettings settings, ILogger<IgdbTokenProvider> logger) : IIgdbTokenProvider
 {
     /// <summary>Name of the token endpoint's <see cref="HttpClient"/>, registered in Program.cs.</summary>
     public const string TokenHttpClientName = "igdb-token";
@@ -81,6 +82,15 @@ public class IgdbTokenProvider(IHttpClientFactory httpClientFactory, IgdbSetting
 
     public void Invalidate() => Volatile.Write(ref _cached, null);
 
+    [LoggerMessage(Level = LogLevel.Error, Message = "Twitch rejected the IGDB token request with {StatusCode}; IGDB is unavailable until this is fixed.")]
+    private static partial void LogTokenRejected(ILogger logger, HttpStatusCode statusCode);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Twitch returned no access token for IGDB.")]
+    private static partial void LogNoToken(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Fetching the IGDB access token from Twitch failed.")]
+    private static partial void LogTokenFetchFailed(ILogger logger, Exception exception);
+
     private sealed record CachedToken(string Token, DateTime RenewAt)
     {
         public bool IsUsable => DateTime.UtcNow < RenewAt;
@@ -100,14 +110,14 @@ public class IgdbTokenProvider(IHttpClientFactory httpClientFactory, IgdbSetting
             using var response = await http.PostAsync(query, null, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                logger.LogError("Twitch rejected the IGDB token request with {StatusCode}; IGDB is unavailable until this is fixed.", response.StatusCode);
+                LogTokenRejected(logger, response.StatusCode);
                 return null;
             }
 
             var payload = await response.Content.ReadFromJsonAsync<TwitchTokenResponse>(cancellationToken);
             if (payload is null || string.IsNullOrEmpty(payload.AccessToken))
             {
-                logger.LogError("Twitch returned no access token for IGDB.");
+                LogNoToken(logger);
                 return null;
             }
 
@@ -115,7 +125,7 @@ public class IgdbTokenProvider(IHttpClientFactory httpClientFactory, IgdbSetting
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            logger.LogError(exception, "Fetching the IGDB access token from Twitch failed.");
+            LogTokenFetchFailed(logger, exception);
             return null;
         }
     }

@@ -210,9 +210,7 @@ public partial class ReferenceEnrichmentService
 
         if (!reference.ExternalIds.TryGetValue(client.ProviderKey, out var externalId))
         {
-            logger.LogInformation(
-                "Video game reference {ReferenceId} ({Title}) carries no {Provider} id and could not adopt one; leaving its existing data and provider ids untouched.",
-                reference.Id, reference.Title, client.ProviderKey);
+            LogNoProviderId(logger, reference.Id, reference.Title, client.ProviderKey);
             return (await StampCheckedAsync(reference), false);
         }
 
@@ -269,16 +267,15 @@ public partial class ReferenceEnrichmentService
         {
             // Logged, since this is why a reference stays on the old provider, and "why is nothing adopting?" is invisible otherwise.
             // The candidate titles explain it: an ambiguous count usually means editions or DLC sharing a title, and zero usually means the providers disagree about the year.
-            logger.LogInformation(
-                "No unambiguous {Provider} match for video game reference {ReferenceId} \"{Title}\" ({Year}): {CandidateCount} candidate(s) [{Candidates}], {MatchCount} matching title+year.",
-                client.ProviderKey, reference.Id, reference.Title, reference.Year, candidates.Count,
-                string.Join(" | ", candidates.Select(c => $"{c.Title} ({c.Year})")), matches.Count);
+            if (logger.IsEnabled(LogLevel.Information))
+            {
+                var candidateTitles = string.Join(" | ", candidates.Select(c => $"{c.Title} ({c.Year})"));
+                LogNoUnambiguousMatch(logger, client.ProviderKey, reference.Id, reference.Title, reference.Year, candidateTitles, matches.Count);
+            }
             return;
         }
 
-        logger.LogInformation(
-            "Adopted {Provider} id {ExternalId} for video game reference {ReferenceId} \"{Title}\".",
-            client.ProviderKey, matches[0].ExternalId, reference.Id, reference.Title);
+        LogAdopted(logger, client.ProviderKey, matches[0].ExternalId, reference.Id, reference.Title);
         reference.ExternalIds[client.ProviderKey] = matches[0].ExternalId;
     }
 
@@ -515,9 +512,7 @@ public partial class ReferenceEnrichmentService
 
         reference.ExternalIds[client.ProviderKey] = externalId;
         reference.ProviderAdoptionCheckedAt[client.ProviderKey] = DateTime.UtcNow;
-        logger.LogInformation(
-            "Admin adopted {Provider} id {ExternalId} for video game reference {ReferenceId} \"{Title}\".",
-            client.ProviderKey, externalId, reference.Id, reference.Title);
+        LogAdminAdopted(logger, client.ProviderKey, externalId, reference.Id, reference.Title);
 
         var (saved, _) = await RefreshVideoGameReferenceAsync(reference, cancellationToken);
         return saved;
@@ -604,9 +599,7 @@ public partial class ReferenceEnrichmentService
         var (ratingValue, ratingScale, ratingSource) = PrimaryRating(saved.Ratings, await GetPrimaryRatingSourceAsync(ReferenceItemType.VideoGame));
         await videoGameRepository.SetReferenceRatingAsync(saved.Id!, ratingValue, ratingScale, ratingSource);
 
-        logger.LogInformation(
-            "Merged video game reference {MergedId} into {KeptId} (\"{Title}\"); {ItemCount} tenant item(s) re-pointed.",
-            mergeId, saved.Id, saved.Title, repointed);
+        LogMerged(logger, mergeId, saved.Id, saved.Title, repointed);
         return (saved, repointed);
     }
 
@@ -666,4 +659,26 @@ public partial class ReferenceEnrichmentService
         reference.LastEnrichedAt = DateTime.UtcNow;
         return await videoGameReferenceRepository.UpsertAsync(reference);
     }
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Video game reference {ReferenceId} ({Title}) carries no {Provider} id and could not adopt one; "
+            + "leaving its existing data and provider ids untouched.")]
+    private static partial void LogNoProviderId(ILogger logger, string? referenceId, string title, string provider);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "No unambiguous {Provider} match for video game reference {ReferenceId} \"{Title}\" ({Year}): "
+            + "candidates [{Candidates}], {MatchCount} matching title+year.")]
+    private static partial void LogNoUnambiguousMatch(
+        ILogger logger, string provider, string? referenceId, string title, int? year, string candidates, int matchCount);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Adopted {Provider} id {ExternalId} for video game reference {ReferenceId} \"{Title}\".")]
+    private static partial void LogAdopted(ILogger logger, string provider, string externalId, string? referenceId, string title);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Admin adopted {Provider} id {ExternalId} for video game reference {ReferenceId} \"{Title}\".")]
+    private static partial void LogAdminAdopted(ILogger logger, string provider, string externalId, string? referenceId, string title);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Merged video game reference {MergedId} into {KeptId} (\"{Title}\"); {ItemCount} tenant item(s) re-pointed.")]
+    private static partial void LogMerged(ILogger logger, string mergedId, string? keptId, string title, long itemCount);
 }

@@ -178,3 +178,4 @@ The owner has zero tolerance for bad design or duplicated algorithms, for new an
 - Primary constructors are the norm for controllers, repositories and API clients.
 - Nullable reference types are on across `src`, with `required` for non-nullable properties with no sensible default.
 - Public `WebApi.Contracts` DTOs and controllers carry XML doc comments, which feed the OpenAPI/Scalar docs.
+- A log line is a `[LoggerMessage]` method, see [Architecture](docs/architecture.md#logging).
