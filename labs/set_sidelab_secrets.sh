@@ -31,7 +31,7 @@ pairs=(
 for ((i = 0; i < ${#pairs[@]}; i += 2)); do
   name=${pairs[i]}
   value=${!pairs[i + 1]:-}
-  if [ -z "$value" ]; then
+  if [[ -z "$value" ]]; then
     echo "${name}: no ${pairs[i + 1]} in Local.runsettings, left unset"
     continue
   fi

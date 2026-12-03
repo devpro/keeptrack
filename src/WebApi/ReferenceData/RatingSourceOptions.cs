@@ -34,7 +34,7 @@ public class RatingSourceOptions(ReferenceClientRegistry<IVideoGameReferenceClie
         };
 
     /// <summary>Domains whose primary rating source an admin can choose, those offering more than one.</summary>
-    public static IReadOnlyList<ReferenceItemType> SelectableDomains =>
+    public static IReadOnlyList<ReferenceItemType> SelectableDomains { get; } =
         [.. s_fixedSources.Keys, ReferenceItemType.VideoGame];
 
     /// <summary>Whether <paramref name="domain"/>'s primary rating source is admin-selectable.</summary>
