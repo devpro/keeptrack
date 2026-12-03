@@ -18,11 +18,14 @@ No `docker run` and no `docker pull` of any image not published by Docker or by 
 Security scanners are invoked as locally installed binaries, never containerised.
 A tool with no local install path is left unwired and recorded in `docs/backlog.md`.
 
-**An agent writes Markdown that is already correct, and checks it with neatmd, the owner's own formatter.**
-After editing Markdown, an agent runs `node ~/repos/neatmd/bin/cli.js --check <files>`, reads what a change would be with `-o <file>`, applies the changes that are right, and reports a wrong one as a neatmd issue instead of applying it.
-No other linter is run by an agent: no `markdownlint`, no `yamllint`, no `npx` invocation of any of them, since IstarCI's `markup-lint` job runs them on every commit, and an agent fixes what that job reports against its own changes.
+**An agent writes Markdown that is already correct, and never runs a linter for YAML or Markdown.**
+No `markdownlint`, no `yamllint`, no `npx` invocation of any of them, since IstarCI's `markup-lint` job runs them on every commit, and an agent fixes what that job reports against its own changes.
 Reading a lint configuration and reshaping text to fit it, or rewrapping a paragraph so a tool would be quieter, is the same thing as running the linter.
 Test commands are not linters.
+
+**neatmd, the owner's own formatter, is not a linter, and finds format issues before a commit.**
+If it is installed, as the npm package or the local repository, an agent runs `node ~/repos/neatmd/bin/cli.js --check <files>` after editing Markdown.
+It reads what a change would be with `-o <file>`, applies the changes that are right, and reports a wrong one as a neatmd issue instead of applying it.
 
 **Every command runs in the foreground, and the agent waits for it.**
 No background command, no subagent, no fork, no parallel task, even for a long command.
@@ -36,7 +39,10 @@ The CI is the GitHub Actions pipeline, which IstarCI only runs locally first.
 `task ci:setup`, `task ci`, `task ci:wait` and `task ci:logs` use the installed `@devpro/istarci` package, and a clone of IstarCI is for developing IstarCI only (`task ci:from-clone`).
 A local run never receives a secret, not even a low-value one: a test needing a service gets a local stand-in, or skips.
 **An agent never loads `Local.runsettings`, nor sets `TEST_LIVE_PROVIDERS=true`**: every package a test loads can read what its process holds.
-A run starts by itself on every commit, so an agent never starts one: after committing it waits for the result with `task ci:wait`, which prints the log of each failed job, and never polls `task ci` in a loop.
+If IstarCI is installed, as the npm package or the local repository, its daemon runs the pipeline on every commit by itself, linters and Sonar included, so an agent never starts a run.
+After committing, an agent waits for the result with `istarci wait` (or `task ci:wait`), which waits for the run of `HEAD` and prints the log of each failed job.
+It never polls `task ci` in a loop.
+The `pre-push` hook gates a push on the same run.
 
 **The harness is Node.js and bash only.**
 Python scripts or code is not allowed.
@@ -46,7 +52,11 @@ Tests are written before the implementation and versioned as the source of truth
 A regression test is seen failing for the stated reason before the fix, a refactor of untested code gets its test first, seen green against the unmodified code.
 
 **Preserve existing comments and formatting when editing a file.**
-Commit only when asked, and never push.
+
+**Commit only when asked, and never push.**
+A branch is created only when a commit is asked for and the checkout is on `main`, and then it is a feature branch.
+A commit never names the agent, for example Claude, so it has no `Co-Authored-By` line for it.
+The first line of a commit message is short and summarizes the change, then an empty line, then the detailed description of the changes.
 
 **Documentation is as short as possible, and headers stay.**
 Short documentation still has sections.
@@ -55,20 +65,27 @@ It keeps what is needed to understand the code: why it is shaped this way and th
 ## Writing style
 
 These are hard rules too.
-They apply to Markdown, code comments, commit messages, chat replies, error message strings and any prose in scripts.
+They apply to Markdown, code comments, commit messages, chat replies, command output, input descriptions, error message strings and any prose in scripts.
 They are the repository's conventions, applied by default: a report states what the repository does, never presents a convention as the reader's request.
+
+**Natural, simple English, in the style of ASD-STE100.**
+Short sentences in the active voice, with common words.
 
 **One thought per line.**
 Every sentence starts on its own line, and the renderer joins them back into a paragraph, so a diff shows only the sentence that changed.
-A sentence that runs long may continue on the next line at a clause boundary, never mid-clause and never to fit a width.
-There is no maximum line length.
+A sentence that runs long may continue on the next line at a clause boundary ("so", "and", ","), never mid-clause.
+Lines follow `.editorconfig`: at most 240 characters in Markdown, and 180 in YAML and code.
 
 **A comment says why, not what, and the why is timeless.**
 The code says what it does.
 A comment records only what cannot be read off it: the failure it prevents, the constraint that made the obvious shape wrong, the alternative rejected and why.
 It is written as if it had always been so: never "used to", never "this replaced", never the story of the session that produced it.
-"Filters the parent id with `Eq`, since MongoDB allows one `$text` per query" earns its place, "filter by parent" does not.
+"filters the parent id with `Eq`, since MongoDB allows one `$text` per query" earns its place, "filter by parent" does not.
 A comment that would restate the member name, or a paragraph that walks through the method below it, is left out.
+
+**A code comment starts with a verb in lower case, with no full stop at the end of a single sentence.**
+"sets X for Y", "uses X, because Y", "does X, so that Y".
+Not "Read by X as Y, the Z being W".
 
 **Never use the em dash (`—`) or the en dash (`–`), nor a spaced hyphen standing in for one.**
 Use a colon when introducing an explanation, a comma when joining clauses, or a full stop and a new sentence.
