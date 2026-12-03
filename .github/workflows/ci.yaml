@@ -63,7 +63,7 @@ jobs:
       # Firebase__ServiceAccount=${{ secrets.FIREBASE_SERVICEACCOUNT }}
       custom-commands: |
         if [ "$E2E_ENABLED" = "true" ]; then ./scripts/prepare_e2e.sh; fi
-      dotnet-test-args: "--report-xunit-trx --coverage --coverage-output-format cobertura ${{ vars.DOTNET_TEST_EXTRA_ARGS }}"
+      dotnet-test-args: "--report-xunit-trx --coverage --coverage-output-format cobertura"
       extra-vars: |
         AllowedOrigins__0=5207
         AllowedOrigins__1=7042
