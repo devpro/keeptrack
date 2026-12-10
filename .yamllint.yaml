@@ -6,7 +6,7 @@ rules:
   document-start: disable
   line-length:
     level: warning
-    max: 200
+    max: 180
   truthy: disable
   braces:
     max-spaces-inside: 1

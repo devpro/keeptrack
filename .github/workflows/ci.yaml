@@ -32,11 +32,11 @@ permissions:
 jobs:
   markup-lint:
     name: Markup
-    uses: devpro/github-workflow-parts/.github/workflows/reusable-markup-lint.yml@70ebe1d607ec3bf7316b8b3ccdde4ed3d860258d
+    uses: devpro/github-workflow-parts/.github/workflows/reusable-markup-lint.yml@cab5721c896a7929bb84381a391df161e70facc9
 
   git-check:
     name: Git
-    uses: devpro/github-workflow-parts/.github/workflows/reusable-git-check.yml@70ebe1d607ec3bf7316b8b3ccdde4ed3d860258d
+    uses: devpro/github-workflow-parts/.github/workflows/reusable-git-check.yml@cab5721c896a7929bb84381a391df161e70facc9
     with:
       paths: 'src test Directory.Build.props Directory.Packages.props *.slnx global.json SonarQube.Analysis.xml'
       version-file: Directory.Build.props
@@ -45,7 +45,7 @@ jobs:
     name: Code
     needs: git-check
     if: needs.git-check.outputs.changed == 'true' || (github.event_name == 'workflow_dispatch' && inputs.run-code-quality)
-    uses: devpro/github-workflow-parts/.github/workflows/reusable-dotnet-quality.yml@70ebe1d607ec3bf7316b8b3ccdde4ed3d860258d
+    uses: devpro/github-workflow-parts/.github/workflows/reusable-dotnet-quality.yml@cab5721c896a7929bb84381a391df161e70facc9
     with:
       # TODO: need a safe solution for service account json content
       #
@@ -116,7 +116,7 @@ jobs:
           - name: "Web Api"
             image-name: "keeptrack-webapi"
             image-definition: "src/WebApi/Dockerfile"
-    uses: devpro/github-workflow-parts/.github/workflows/reusable-container-scan.yml@70ebe1d607ec3bf7316b8b3ccdde4ed3d860258d
+    uses: devpro/github-workflow-parts/.github/workflows/reusable-container-scan.yml@cab5721c896a7929bb84381a391df161e70facc9
     with:
       image-definition: ${{ matrix.image-definition }}
       image-name: ${{ matrix.image-name }}
