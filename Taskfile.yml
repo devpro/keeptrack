@@ -6,6 +6,16 @@ tasks:
     cmds:
       - task --list
 
+  dev:bump:
+    desc: Bump VersionPrefix in Directory.Build.props to the next patch version
+    dir: '{{.ROOT_DIR}}'
+    cmds:
+      - |
+        current=$(sed -n 's|.*<VersionPrefix>\(.*\)</VersionPrefix>.*|\1|p' Directory.Build.props)
+        next="${current%.*}.$(( ${current##*.} + 1 ))"
+        sed -i "s|<VersionPrefix>$current</VersionPrefix>|<VersionPrefix>$next</VersionPrefix>|" Directory.Build.props
+        echo "$current > $next"
+
   ci:setup:
     desc: Register the repository with the IstarCI daemon and gate git push on its runs
     cmds:
