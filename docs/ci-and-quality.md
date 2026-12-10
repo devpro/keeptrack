@@ -18,6 +18,12 @@ Anything else is an explicit command downloading the official release binary and
 
 Coverage is sent to SonarCloud, and no threshold fails the build.
 
+### A vulnerability with no fixed image is ignored until a date
+
+The image scan reads `.trivyignore.yaml`.
+An entry there names a vulnerability that has a fix, but no fixed base image yet, and it has a reason and an `expired_at` date.
+When the date passes, the scan fails again, so the base image is checked once more.
+
 ## IstarCI
 
 [IstarCI](https://github.com/devpro/istarci) runs the GitHub Actions pipeline locally, in containers, on every commit, and blocks `git push` when it failed.
