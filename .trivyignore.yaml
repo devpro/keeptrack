@@ -1,0 +1,35 @@
+vulnerabilities:
+  # .NET runtime 10.0.15 of registry.suse.com/bci/dotnet-aspnet, fixed in 10.0.16, which SUSE does not publish yet (checked 2026-12-10)
+  # Each entry expires on its own, so that the scan fails again and the base image moves to 10.0.16.
+  - id: CVE-2026-128145
+    paths: [usr/share/dotnet/shared/Microsoft.NETCore.App/10.0.15/Microsoft.NETCore.App.deps.json]
+    statement: .NET denial of service, reachable, with no SUSE base image at 10.0.16 yet
+    expired_at: 2026-12-17
+  - id: CVE-2026-133285
+    paths: [usr/share/dotnet/shared/Microsoft.NETCore.App/10.0.15/Microsoft.NETCore.App.deps.json]
+    statement: .NET denial of service, reachable, with no SUSE base image at 10.0.16 yet
+    expired_at: 2026-12-17
+  - id: CVE-2026-133298
+    paths: [usr/share/dotnet/shared/Microsoft.AspNetCore.App/10.0.15/Microsoft.AspNetCore.App.deps.json]
+    statement: ASP.NET Core denial of service, reachable, with no SUSE base image at 10.0.16 yet
+    expired_at: 2026-12-17
+  - id: CVE-2026-136568
+    paths: [usr/share/dotnet/shared/Microsoft.AspNetCore.App/10.0.15/Microsoft.AspNetCore.App.deps.json]
+    statement: ASP.NET Core denial of service, reachable, with no SUSE base image at 10.0.16 yet
+    expired_at: 2026-12-17
+  - id: CVE-2026-133284
+    paths: [usr/share/dotnet/shared/Microsoft.NETCore.App/10.0.15/Microsoft.NETCore.App.deps.json]
+    statement: .NET security feature bypass, with no SUSE base image at 10.0.16 yet
+    expired_at: 2026-12-17
+  - id: CVE-2026-133290
+    paths: [usr/share/dotnet/shared/Microsoft.NETCore.App/10.0.15/Microsoft.NETCore.App.deps.json]
+    statement: ASP.NET Core elevation of privilege, with no SUSE base image at 10.0.16 yet
+    expired_at: 2026-12-17
+  - id: CVE-2026-136570
+    paths: [usr/share/dotnet/shared/Microsoft.NETCore.App/10.0.15/Microsoft.NETCore.App.deps.json]
+    statement: .NET denial of service, reachable, with no SUSE base image at 10.0.16 yet
+    expired_at: 2026-12-17
+  - id: CVE-2026-133289
+    paths: [usr/share/dotnet/shared/Microsoft.AspNetCore.App/10.0.15/Microsoft.AspNetCore.App.deps.json]
+    statement: ASP.NET Core denial of service, reachable, with no SUSE base image at 10.0.16 yet
+    expired_at: 2026-12-17
