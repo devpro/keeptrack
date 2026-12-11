@@ -17,3 +17,19 @@ vulnerabilities:
     paths: [usr/share/dotnet/shared/Microsoft.AspNetCore.App/10.0.15/Microsoft.AspNetCore.App.deps.json]
     statement: ASP.NET Core denial of service, reachable, with no SUSE base image at 10.0.16 yet
     expired_at: 2026-12-17
+  - id: CVE-2026-133284
+    paths: [usr/share/dotnet/shared/Microsoft.NETCore.App/10.0.15/Microsoft.NETCore.App.deps.json]
+    statement: .NET security feature bypass, with no SUSE base image at 10.0.16 yet
+    expired_at: 2026-12-17
+  - id: CVE-2026-133290
+    paths: [usr/share/dotnet/shared/Microsoft.NETCore.App/10.0.15/Microsoft.NETCore.App.deps.json]
+    statement: ASP.NET Core elevation of privilege, with no SUSE base image at 10.0.16 yet
+    expired_at: 2026-12-17
+  - id: CVE-2026-136570
+    paths: [usr/share/dotnet/shared/Microsoft.NETCore.App/10.0.15/Microsoft.NETCore.App.deps.json]
+    statement: .NET denial of service, reachable, with no SUSE base image at 10.0.16 yet
+    expired_at: 2026-12-17
+  - id: CVE-2026-133289
+    paths: [usr/share/dotnet/shared/Microsoft.AspNetCore.App/10.0.15/Microsoft.AspNetCore.App.deps.json]
+    statement: ASP.NET Core denial of service, reachable, with no SUSE base image at 10.0.16 yet
+    expired_at: 2026-12-17
