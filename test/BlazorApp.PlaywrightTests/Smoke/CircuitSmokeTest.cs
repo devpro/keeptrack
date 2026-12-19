@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Keeptrack.BlazorApp.PlaywrightTests.Hosting;
 using Keeptrack.BlazorApp.PlaywrightTests.Pages;
@@ -14,8 +15,11 @@ namespace Keeptrack.BlazorApp.PlaywrightTests.Smoke;
 /// </summary>
 [Trait("Category", "E2eTests")]
 [Trait("Mode", "Mutating")]
-public class CircuitSmokeTest(End2EndFixture fixture) : SmokeTestBase(fixture)
+public partial class CircuitSmokeTest(End2EndFixture fixture) : SmokeTestBase(fixture)
 {
+    [GeneratedRegex("/account/login\\?returnUrl=.*watch-next")]
+    private static partial Regex LoginRegex();
+
     /// <summary>Each seeded set weighs more than the 32 KB the Blazor hub accepts in one message.</summary>
     private static readonly string s_longText = new('n', 3000);
 
@@ -81,6 +85,49 @@ public class CircuitSmokeTest(End2EndFixture fixture) : SmokeTestBase(fixture)
         await Assertions.Expect(Page.GetByText($"{prefix} 2", new PageGetByTextOptions { Exact = true })).ToBeVisibleAsync();
         await rows.First.ClickAsync();
         await Assertions.Expect(rows).ToHaveCountAsync(19);
+    }
+
+    /// <summary>
+    /// The import hub calls no API, so the page opens with the stale token and the first 401 happens inside the live circuit.
+    /// Watch Next does not catch its load failure, so a redirect that throws ends the circuit.
+    /// </summary>
+    [Fact]
+    public async Task StaleToken_InALiveCircuit_RedirectsToLogin()
+    {
+        var page = await OpenImportWithAStaleTokenAsync("stale-circuit");
+
+        await page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "Watch next" }).ClickAsync();
+
+        // asserts the URL rather than LoginPage's readiness, whose retry reloads the page and reaches login even after the circuit died
+        await Assertions.Expect(page).ToHaveURLAsync(LoginRegex());
+    }
+
+    [Fact]
+    public async Task RenewedToken_PushedByTheBrowser_IsUsedByTheLiveCircuit()
+    {
+        var page = await OpenImportWithAStaleTokenAsync("renewed-circuit");
+
+        await page.EvaluateAsync("token => window.keeptrackSession.push(token)", Fixture.IdToken);
+        await page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "Watch next" }).ClickAsync();
+
+        await new WatchNextPage(page).WaitForReadyAsync();
+    }
+
+    private async Task<IPage> OpenImportWithAStaleTokenAsync(string label)
+    {
+        var cookie = Fixture.ForgeStaleTokenMemberCookie();
+        Assert.SkipWhen(cookie is null, "Forging a stale-token cookie needs the in-process Blazor host (self-hosted integration mode only).");
+
+        var page = await NewAnonymousPageAsync(label);
+        await page.Context.AddCookiesAsync([cookie!]);
+
+        // a frame received on the socket means the circuit answered, so the next navigation runs inside it
+        var circuitReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        page.WebSocket += (_, socket) => socket.FrameReceived += (_, _) => circuitReady.TrySetResult();
+        await page.GotoAsync("/import");
+        await circuitReady.Task.WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
+        await page.WaitForTimeoutAsync(1000);
+        return page;
     }
 
     private static async Task ClickUntilVisibleAsync(ILocator trigger, ILocator expected)

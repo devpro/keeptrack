@@ -7,10 +7,10 @@ Authorization (the `AdminOnly` and `MemberOnly` policies, the free tier) is in [
 
 `BlazorApp` signs users in with one of two modes, set by `Authentication:Mode`.
 
-Mode                 | Sign-in                                               | Use
----------------------|-------------------------------------------------------|---------------------------------------------
-`Firebase` (default) | GitHub or Google through the Firebase JS SDK          | Production
-`Local`              | An email and a role on a form, no password            | Isolated environments, local runs, tests
+Mode                 | Sign-in                                      | Use
+---------------------|----------------------------------------------|-----------------------------------------
+`Firebase` (default) | GitHub or Google through the Firebase JS SDK | Production
+`Local`              | An email and a role on a form, no password   | Isolated environments, local runs, tests
 
 **`Local` refuses to start in the `Production` environment**, since anyone reaching the login page can sign in as anyone, admin included.
 An isolated environment runs under another environment name, for example `Development` or `Test`.
@@ -32,6 +32,18 @@ The rest is provider neutral:
 - MongoDB holds no user store: every document carries the issuer's `sub` as `owner_id`, and share grants match on email.
   **A different issuer means different ids**, so an existing database moved to another mode keeps its data out of reach until the ids are remapped.
 - `AuthenticationControllerBase` builds the cookie principal (`SessionClaimsBuilder`) and stores the API token in it, for both modes.
+
+## Token renewal
+
+A Firebase token lasts about 1h and the cookie 8h, so `FirebaseSessionRefresh` sends each renewed token to two places:
+
+- `/auth/refresh`, which re-issues the cookie for the next page load;
+- the live circuit, through `session.js` and `SessionTokenRelay`, since a circuit only sees the cookie its WebSocket opened with.
+
+`CircuitApiToken` holds the circuit's copy, accepts only a token of the same user, and is dropped on a reconnection, which brings the current cookie.
+
+**`AuthenticationTokenHandler` reaches the circuit through `CircuitServicesAccessor`**, never through injection or the request's services.
+`IHttpClientFactory` builds the handler in its own scope, whose `NavigationManager` is never initialized, so redirecting to login with it throws and ends the circuit.
 
 ## Local mode
 

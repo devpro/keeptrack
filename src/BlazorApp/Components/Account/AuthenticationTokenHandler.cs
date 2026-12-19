@@ -8,7 +8,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Keeptrack.BlazorApp.Components.Account;
 
 public class AuthenticationTokenHandler(
-    IHttpContextAccessor httpContextAccessor)
+    IHttpContextAccessor httpContextAccessor,
+    CircuitServicesAccessor circuitServicesAccessor)
     : DelegatingHandler
 {
     private const string AuthorizationScheme = "Bearer";
@@ -19,8 +20,10 @@ public class AuthenticationTokenHandler(
     {
         var httpContext = httpContextAccessor.HttpContext ?? throw new InvalidOperationException("HttpContext is not available");
 
-        var token = await httpContext.GetTokenAsync(ApiTokenName);
-        if (token is null) RedirectToLogin(httpContext);
+        // The circuit's own token comes first, since the cookie behind its WebSocket is the one the connection opened with.
+        var circuitServices = circuitServicesAccessor.Services;
+        var token = circuitServices?.GetRequiredService<CircuitApiToken>().Value ?? await httpContext.GetTokenAsync(ApiTokenName);
+        if (token is null) RedirectToLogin(circuitServices ?? httpContext.RequestServices);
 
         request.Headers.Authorization = new AuthenticationHeaderValue(AuthorizationScheme, token);
 
@@ -33,20 +36,21 @@ public class AuthenticationTokenHandler(
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             response.Dispose();
-            RedirectToLogin(httpContext);
+            RedirectToLogin(circuitServices ?? httpContext.RequestServices);
         }
 
         return response;
     }
 
     [DoesNotReturn]
-    private static void RedirectToLogin(HttpContext httpContext)
+    private static void RedirectToLogin(IServiceProvider services)
     {
-        // The NavigationManager comes from the request's DI scope, not the constructor.
+        // The NavigationManager comes from the circuit's DI scope, or the request's during prerender, never from the constructor.
         // IHttpClientFactory builds this handler in its own scope, whose RemoteNavigationManager the renderer never initialized,
         // so .Uri and .NavigateTo throw "RemoteNavigationManager has not been initialized" during prerender.
-        // The endpoint renderer initializes the request scope's NavigationManager before OnInitializedAsync, so it is safe here.
-        var navigationManager = httpContext.RequestServices.GetRequiredService<NavigationManager>();
+        // The endpoint renderer initializes the request scope's NavigationManager before OnInitializedAsync, so it is safe during prerender.
+        // Inside a circuit that scope belongs to the WebSocket request, which no renderer initializes, so the circuit's own is used there.
+        var navigationManager = services.GetRequiredService<NavigationManager>();
         var returnUrl = Uri.EscapeDataString(navigationManager.Uri);
         // forceLoad makes a full navigation to the login page, re-running the Firebase sign-in and re-issuing the cookie, where an in-circuit render would keep the dead session.
         // During static SSR it throws a NavigationException the framework turns into a redirect, and in an interactive circuit it navigates the browser directly.
