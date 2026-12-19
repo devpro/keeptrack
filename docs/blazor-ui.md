@@ -31,14 +31,17 @@ A new filter is a `[SupplyParameterFromQuery]` property, an `ExtraQuery` entry (
 Every page declares `@rendermode InteractiveServer` while the router stays static, so opening a page is an enhanced navigation that renders it twice: a static prerender, then a fresh interactive instance on the circuit.
 Without care, the second render resets to a spinner and fetches everything again, which shows as content, spinner, content.
 
-Detail pages and `Home.razor` carry their fetched DTOs in `[PersistentState]` public properties (public is a framework requirement), and skip the load when the restored item's id matches the route.
+The detail pages of a single bounded item (movie, book, video game, gear, collectible) and `Home.razor` carry their fetched DTOs in `[PersistentState]` public properties (public is a framework requirement),
+and skip the load when the restored item's id matches the route.
 Explicit reloads (the reference check, a row save or delete) always fetch again.
 Derived or non-serializable state is rebuilt from the persisted DTOs rather than persisted itself.
 
 **Persisted state must stay small**: it travels back over SignalR, whose hub rejects a message above 32 KB by closing the circuit, silently at Information level ([dotnet/aspnetcore#65101](https://github.com/dotnet/aspnetcore/issues/65101)).
 The page then looks loaded but every click goes nowhere until a full reload.
-So Watch Next, Wishlist and `TvShowDetail` (whose embedded episode guide grows with the show) fetch again on circuit start instead, and the delay-gated `LoadingIndicator` keeps a fast load from flashing.
+So every page whose payload grows with the collection fetches again on circuit start instead, and the delay-gated `LoadingIndicator` keeps a fast load from flashing:
+the list pages (`InventoryPageBase`), Watch Next, Wishlist, `TvShowDetail`, `AlbumDetail`, `PlaylistDetail` and the car, house and health journals.
 Raising the hub limit only moves the cliff.
+`CircuitSmokeTest` covers it, and `Microsoft.AspNetCore.SignalR` at Debug level logs the reason a circuit closed.
 
 ### A page never renders after the user navigated away
 

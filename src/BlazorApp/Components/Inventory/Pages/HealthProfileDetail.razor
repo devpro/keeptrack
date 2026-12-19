@@ -201,15 +201,13 @@ else
 
     protected override HealthRecordDto NewEntry() => HealthRecordForm.NewEntry(Id);
 
-    // Public, as [PersistentState] requires: the prerendered journal carries over to the interactive circuit instead of being fetched again.
-    [PersistentState]
-    public HealthProfileDto? Profile { get; set; }
+    // Not [PersistentState]: the journal holds every entry, an unbounded payload.
+    // It can exceed the Blazor hub's 32 KB MaximumReceiveMessageSize and kill the circuit on the prerender-to-interactive handoff (see docs/blazor-ui.md).
+    private HealthProfileDto? Profile { get; set; }
 
-    [PersistentState]
-    public List<HealthRecordDto>? Records { get; set; }
+    private List<HealthRecordDto>? Records { get; set; }
 
-    [PersistentState]
-    public HealthMetricsDto? Metrics { get; set; }
+    private HealthMetricsDto? Metrics { get; set; }
 
     /// <summary>The journal rows' warning flags come from the metrics (the one balance computation, in HealthMetricsService) rather than per-row arithmetic.</summary>
     private HashSet<string> UnbalancedRecordIds =>

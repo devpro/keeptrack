@@ -147,16 +147,14 @@ else
         Playlists = playlists.Items;
     }
 
-    // Public, as [PersistentState] requires: the prerendered item carries over to the interactive circuit instead of being fetched again.
-    [PersistentState]
-    public AlbumDto? Album { get; set; }
+    // Not [PersistentState]: the page holds the whole tracklist and every playlist, an unbounded payload.
+    // It can exceed the Blazor hub's 32 KB MaximumReceiveMessageSize and kill the circuit on the prerender-to-interactive handoff (see docs/blazor-ui.md).
+    private AlbumDto? Album { get; set; }
 
-    [PersistentState]
-    public AlbumReferenceDto? Reference { get; set; }
+    private AlbumReferenceDto? Reference { get; set; }
 
     // Nullable, to tell "not loaded yet" from "loaded, no playlists".
-    [PersistentState]
-    public List<PlaylistDto>? Playlists { get; set; }
+    private List<PlaylistDto>? Playlists { get; set; }
 
     private string? _openTrackMenu;
 

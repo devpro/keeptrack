@@ -11,24 +11,20 @@ public abstract class InventoryPageBase<TDto> : ComponentBase
 {
     private const int PageSize = 20;
 
-    // Public properties, as [PersistentState] requires: the page loaded during prerender carries over to the interactive circuit,
-    // which reuses it rather than re-fetching, like the detail pages.
-    // Items is nullable with no initializer, so restoration doesn't fight a default value, and the markup falls back to "Items ?? []".
-    // LoadedQuery is the query signature Items and TotalCount were loaded for, so a restore skips the reload only while it matches the current search, filter, sort and page.
-    [PersistentState]
-    public List<TDto>? Items { get; set; }
+    // Not [PersistentState]: a page of items carries notes and owned copies of any length, an unbounded payload.
+    // It can exceed the Blazor hub's 32 KB MaximumReceiveMessageSize and kill the circuit on the prerender-to-interactive handoff (see docs/blazor-ui.md).
+    protected List<TDto>? Items { get; private set; }
 
-    [PersistentState]
-    public long TotalCount { get; set; }
+    protected long TotalCount { get; private set; }
 
-    [PersistentState]
-    public string? LoadedQuery { get; set; }
+    // the query signature Items and TotalCount were loaded for
+    private string? _loadedQuery;
 
     protected TDto _form = new();
 
     protected bool _showForm;
 
-    // _loading is delay-gated (see LoadingIndicator) and turns on only for a slow load, and _loaded tracks whether a load has finished, fresh or restored from prerender state.
+    // _loading is delay-gated (see LoadingIndicator) and turns on only for a slow load, and _loaded tracks whether a load has finished.
     // Both default false, so the render Blazor forces after OnParametersSetAsync's synchronous prefix shows blank instead of flashing a spinner on every navigation here.
     protected bool _loading;
 
@@ -98,16 +94,15 @@ public abstract class InventoryPageBase<TDto> : ComponentBase
         _page = PageQuery is > 0 ? PageQuery.Value : 1;
         var query = BuildQuerySignature();
 
-        // Items and TotalCount already hold this query's results when [PersistentState] restored the prerendered data.
         // A genuine search, filter, sort or page change has a different signature, so it still reloads.
-        if (query == LoadedQuery)
+        if (query == _loadedQuery)
         {
             _loading = false;
             _loaded = true;
             return;
         }
 
-        LoadedQuery = query;
+        _loadedQuery = query;
         await LoadAsync();
     }
 
