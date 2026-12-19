@@ -1,4 +1,4 @@
-# AGENTS.md
+# keeptrack: agent context
 
 Guidance for coding agents working in this repository.
 
@@ -17,6 +17,7 @@ The design is described in `docs/`, starting at `docs/README.md`.
 No `docker run` and no `docker pull` of any image not published by Docker or by GitHub.
 Security scanners are invoked as locally installed binaries, never containerised.
 A tool with no local install path is left unwired and recorded in `docs/backlog.md`.
+The images the repository already names, in `.istarci.yml`, a compose file or a task, were chosen by the owner and are the only exception.
 
 **An agent writes Markdown that is already correct, and never runs a linter for YAML or Markdown.**
 No `markdownlint`, no `yamllint`, no `npx` invocation of any of them, since IstarCI's `markup-lint` job runs them on every commit, and an agent fixes what that job reports against its own changes.
@@ -28,11 +29,17 @@ If it is installed, as the npm package or the local repository, an agent runs `n
 It reads what a change would be with `-o <file>`, applies the changes that are right, and reports a wrong one as a neatmd issue instead of applying it.
 
 **Every command runs in the foreground, and the agent waits for it.**
-No background command, no subagent, no fork, no parallel task, even for a long command.
+No background command, no subagent, no fork, no parallel task, even for a long command, research or a read-only investigation.
+
+**The machine is left as it was found, apart from the intended changes.**
+What a check creates, a container, a process, a worktree, a scratch file, is removed whether it passes or fails.
 
 **Only GitHub Actions published by `github` or `docker` are allowed in workflows.**
 Reusable actions owned by this account, in `../github-workflow-parts`, are also allowed.
 Anything else is replaced by an explicit command that downloads the official release binary and verifies its SHA256 checksum.
+
+**A tool is downloaded from its official release, and its SHA256 checksum is verified.**
+This holds for a workflow, a pipeline, a script and a Dockerfile, for every tool that no package manager of the runner or the image provides.
 
 **IstarCI is recommended but optional, and runs from its package.**
 The CI is the GitHub Actions pipeline, which IstarCI only runs locally first.
@@ -74,7 +81,7 @@ Short sentences in the active voice, with common words.
 **One thought per line.**
 Every sentence starts on its own line, and the renderer joins them back into a paragraph, so a diff shows only the sentence that changed.
 A sentence that runs long may continue on the next line at a clause boundary ("so", "and", ","), never mid-clause.
-Lines follow `.editorconfig`: at most 240 characters in Markdown, and 180 in YAML and code.
+Lines follow `.editorconfig`: at most 180 characters, and 240 in Markdown.
 
 **A comment says why, not what, and the why is timeless.**
 The code says what it does.
