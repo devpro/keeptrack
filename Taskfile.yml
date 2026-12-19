@@ -37,7 +37,6 @@ tasks:
     cmds:
       - istarci logs "{{.ROOT_DIR}}" {{.CLI_ARGS}}
 
-  # Fallback for IstarCI development only: runs the daemon from a clone (ISTARCI_DIR, default ~/repos/istarci), without installing the package.
   ci:from-clone:
     desc: Run the CI pipeline of the last commit once, from an IstarCI clone
     cmds:

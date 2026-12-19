@@ -18,10 +18,18 @@ Anything else is an explicit command downloading the official release binary and
 
 Coverage is sent to SonarCloud, and no threshold fails the build.
 
-### A vulnerability with no fixed image is ignored until a date
+### A fixed .NET runtime is installed when SUSE has no image for it
 
-The image scan reads `.trivyignore.yaml`.
-An entry there names a vulnerability that has a fix, but no fixed base image yet, and it has a reason and an `expired_at` date.
+SUSE can publish a base image days after a .NET security release.
+Until then, the `base` stage of both Dockerfiles installs the fixed runtime from the Microsoft repository that the SUSE image already configures.
+The versions are exact, since `dotnet-host` has no major version in its name and `zypper` would otherwise move it to the next .NET major.
+The step is removed when the base image moves to a tag that has the fix.
+The `build` stage keeps the SDK of the last SUSE tag, since it is not shipped.
+
+### A vulnerability with no fix to install is ignored until a date
+
+The image scan reads `.trivyignore.yaml`, which is optional and exists only while it has an entry.
+An entry there names a vulnerability that has a fix, but no way to install it yet, and it has a reason and an `expired_at` date.
 When the date passes, the scan fails again, so the base image is checked once more.
 
 ## IstarCI
