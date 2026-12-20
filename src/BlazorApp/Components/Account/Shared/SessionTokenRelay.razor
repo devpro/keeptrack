@@ -1,0 +1,29 @@
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@implements IDisposable
+@inject IJSRuntime JS
+@inject CircuitApiToken ApiToken
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+@* Renders nothing: it receives the tokens the browser renews (see session.js), and lives in the layout so that it lasts as long as the circuit. *@
+
+@code {
+    private DotNetObjectReference<SessionTokenRelay>? _reference;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        _reference = DotNetObjectReference.Create(this);
+        await JS.InvokeVoidAsync("keeptrackSession.register", _reference);
+    }
+
+    [JSInvokable]
+    public async Task RenewTokenAsync(string token)
+    {
+        var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        ApiToken.TryRenew(token, state.User.FindFirstValue(ClaimTypes.NameIdentifier));
+    }
+
+    public void Dispose() => _reference?.Dispose();
+}

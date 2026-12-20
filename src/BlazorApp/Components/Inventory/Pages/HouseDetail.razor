@@ -223,15 +223,13 @@ else
 
     protected override HouseHistoryDto NewEntry() => HouseHistoryForm.NewEntry(Id);
 
-    // Public, as [PersistentState] requires: the prerendered journal carries over to the interactive circuit instead of being fetched again.
-    [PersistentState]
-    public HouseDto? House { get; set; }
+    // Not [PersistentState]: the journal holds every entry, an unbounded payload.
+    // It can exceed the Blazor hub's 32 KB MaximumReceiveMessageSize and kill the circuit on the prerender-to-interactive handoff (see docs/blazor-ui.md).
+    private HouseDto? House { get; set; }
 
-    [PersistentState]
-    public List<HouseHistoryDto>? History { get; set; }
+    private List<HouseHistoryDto>? History { get; set; }
 
-    [PersistentState]
-    public HouseMetricsDto? Metrics { get; set; }
+    private HouseMetricsDto? Metrics { get; set; }
 
     /// <summary>
     /// `ComputeMetrics` returns a result even for a new house with no history (an empty list).

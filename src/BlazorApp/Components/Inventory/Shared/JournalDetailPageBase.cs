@@ -11,8 +11,7 @@ namespace Keeptrack.BlazorApp.Components.Inventory.Shared;
 /// Loading, year tabs and the entry modal shared by the journal detail pages: a parent (car, house, health profile) with its dated entries and computed metrics.
 /// </summary>
 /// <remarks>
-/// A concrete page keeps its own <c>[PersistentState]</c> properties and exposes them through <see cref="JournalParent"/>,
-/// <see cref="JournalEntries"/> and <see cref="JournalMetrics"/>, since persisted prerender state is keyed by the component that declares it.
+/// A concrete page names its own properties and exposes them through <see cref="JournalParent"/>, <see cref="JournalEntries"/> and <see cref="JournalMetrics"/>.
 /// Every entry mutation reloads the whole journal rather than patching local state, because an entry can change every metric.
 /// </remarks>
 // Each type is a distinct DTO of the journal, and the base is what keeps the three pages from duplicating their logic.
@@ -93,7 +92,7 @@ public abstract class JournalDetailPageBase<TParent, TEntry, TMetrics>
 
     protected override async Task OnParametersSetAsync()
     {
-        // Already holds this route's journal when prerender state was restored, and an in-circuit navigation to another parent changes the id.
+        // A parameter update for the journal already shown loads nothing, and an in-circuit navigation to another parent changes the id.
         if (JournalParent?.Id == Id && JournalEntries is not null && JournalMetrics is not null)
         {
             BuildDerivedState();

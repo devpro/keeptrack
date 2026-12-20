@@ -19,6 +19,9 @@ if (!string.IsNullOrEmpty(dataProtectionConnectionString))
         .AddKeyManagementOptions(options => options.XmlRepository = new MongoDbXmlRepository(keyCollection));
 }
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<Keeptrack.BlazorApp.Components.Account.CircuitServicesAccessor>();
+builder.Services.AddScoped<Keeptrack.BlazorApp.Components.Account.CircuitApiToken>();
+builder.Services.AddScoped<Microsoft.AspNetCore.Components.Server.Circuits.CircuitHandler, Keeptrack.BlazorApp.Components.Account.CircuitServicesHandler>();
 builder.Services.AddScoped<Keeptrack.BlazorApp.Components.Account.AuthenticationTokenHandler>();
 builder.Services.AddScoped<Keeptrack.BlazorApp.Components.Account.UserPreferencesState>();
 builder.Services.AddScoped<Keeptrack.BlazorApp.Components.Inventory.ListViewPreference>();

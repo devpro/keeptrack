@@ -24,6 +24,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.Playwright;
 using MongoDB.Bson;
 using MongoDB.Driver;
@@ -58,6 +59,9 @@ public sealed class End2EndFixture : IAsyncLifetime
     private string? _secondEphemeralUserIdToken;
 
     private string _idToken = "";
+
+    /// <summary>The run's own API token, which WebApi accepts.</summary>
+    public string IdToken => _idToken;
 
     private string _webApiBaseUrl = "";
 
@@ -491,7 +495,7 @@ public sealed class End2EndFixture : IAsyncLifetime
 
         var claims = new List<Claim>
         {
-            new(ClaimTypes.NameIdentifier, _ephemeralUserUid ?? "e2e-forged-uid"),
+            new(ClaimTypes.NameIdentifier, new JsonWebToken(_idToken).Subject),
             new(ClaimTypes.Name, SignedInEmail),
             new(ClaimTypes.Email, SignedInEmail),
             // Admin satisfies the shared-collection page's MemberOnly policy, so the page renders and makes its API call rather than being bounced by [Authorize].

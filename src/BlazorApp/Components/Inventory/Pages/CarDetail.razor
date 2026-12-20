@@ -253,15 +253,13 @@ else
             .GroupBy(w => w.CarHistoryId)
             .ToDictionary(g => g.Key, g => string.Join(" ", g.Select(w => w.Message)));
 
-    // Public, as [PersistentState] requires: the prerendered journal carries over to the interactive circuit instead of being fetched again.
-    [PersistentState]
-    public CarDto? Car { get; set; }
+    // Not [PersistentState]: the journal holds every entry, an unbounded payload.
+    // It can exceed the Blazor hub's 32 KB MaximumReceiveMessageSize and kill the circuit on the prerender-to-interactive handoff (see docs/blazor-ui.md).
+    private CarDto? Car { get; set; }
 
-    [PersistentState]
-    public List<CarHistoryDto>? History { get; set; }
+    private List<CarHistoryDto>? History { get; set; }
 
-    [PersistentState]
-    public CarMetricsDto? Metrics { get; set; }
+    private CarMetricsDto? Metrics { get; set; }
     private Dictionary<string, string> _warningsByEntryId = [];
 
     private bool ShowFuel => Car?.EnergyType != CarEnergyType.Electric;

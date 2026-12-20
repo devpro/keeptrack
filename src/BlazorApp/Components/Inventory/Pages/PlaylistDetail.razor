@@ -107,21 +107,19 @@ else
 
     [Inject] private ReferenceDataApiClient ReferenceDataApi { get; set; } = null!;
 
-    // _loading is delay-gated (see LoadingIndicator) and turns on only for a slow load, and _loaded tracks whether a load has finished, fresh or restored from prerender state.
+    // _loading is delay-gated (see LoadingIndicator) and turns on only for a slow load, and _loaded tracks whether a load has finished.
     // Both default false, so the render Blazor forces after OnParametersSetAsync's synchronous prefix shows blank instead of flashing a spinner on every navigation here.
     private bool _loading;
     private bool _loaded;
 
-    // Public, as [PersistentState] requires: the prerendered data carries over to the interactive circuit instead of being fetched again.
+    // Not [PersistentState]: the page holds every song and album, an unbounded payload.
+    // It can exceed the Blazor hub's 32 KB MaximumReceiveMessageSize and kill the circuit on the prerender-to-interactive handoff (see docs/blazor-ui.md).
     // The derived by-id and by-title lookups are rebuilt from these in BuildDerivedState, like TvShowDetail's _watchedByKey from Episodes.
-    [PersistentState]
-    public PlaylistDto? Playlist { get; set; }
+    private PlaylistDto? Playlist { get; set; }
 
-    [PersistentState]
-    public List<SongDto>? Songs { get; set; }
+    private List<SongDto>? Songs { get; set; }
 
-    [PersistentState]
-    public List<AlbumDto>? Albums { get; set; }
+    private List<AlbumDto>? Albums { get; set; }
     private Dictionary<string, SongDto> _songsById = [];
     private Dictionary<string, string> _albumTitlesById = [];
     private string _selectedAlbumId = "";
@@ -142,7 +140,7 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        // Playlist already holds this route's item when PersistentState restored it, and the id check still reloads an in-circuit navigation to another playlist
+        // a parameter update for the playlist already shown loads nothing, and an in-circuit navigation to another playlist changes the id
         if (Playlist?.Id == Id && Songs is not null && Albums is not null)
         {
             BuildDerivedState();
