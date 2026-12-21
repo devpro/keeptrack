@@ -91,6 +91,8 @@ fields name,first_release_date,cover.image_id; search "Half-Life 2"; limit 50;
 - `search` ranks by relevance and is noisy ("Half-Life 2" puts three MMod variants above the real game), which is why the exact-name query `where name ~ "..."` runs first.
 - `search` cannot be combined with `sort`.
 - Critic rating counts are about ten times lower than user counts (8 to 27 for top games), which is why `MinCriticRatingCount` is much lower than `MinUserRatingCount`.
+- `similar_games` is expanded inside the details query.
+  Each entry is read on its own and skipped if it is not an object, so one IGDB does not expand cannot fail the whole game.
 - It reports no Metacritic score, and `aggregated_rating` gets its own `igdbcritic` key.
 
 **Gotcha: a stale field name fails silently.**

@@ -48,6 +48,17 @@ Dismissals keep the provider they were recorded under, so switching back to a pr
 **Adding goes through `POST /api/explore/{type}/add/{externalId}`**: it creates the item, then awaits `Resolve*Async` with the exact provider id, and enforces the free-tier quota through `FreeTierQuota.CheckAsync`.
 The controller is plain `[Authorize]` with video games member-gated per request (`RequireAccessTo`), and the page hides that tab behind `<AuthorizeView Policy="MemberOnly">`.
 
+## More like this
+
+A game's page suggests similar games (`GET /api/video-games/{id}/similar`, `SimilarGames.razor`), with the exclusions, cards, add and dismiss of Explore.
+A dismissal therefore counts in both places.
+
+**The list is stored on the shared reference**, in `similar_games`, since IGDB returns it with the details a refresh already asks for.
+Showing it costs no provider call, and a reference saved without it gets it at its next refresh.
+
+**It is keyed by provider, and only the discovery provider's list is read**, since adding by another provider's id would add an unrelated game.
+RAWG reports no such list, so the section is absent on a RAWG deployment, as on a game with no reference.
+
 ## Paging
 
 **Paging is a rank cursor (`?after=`), never skip and limit**, since per-caller exclusions apply after the ranked read.

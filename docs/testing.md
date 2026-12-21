@@ -101,6 +101,8 @@ These are defaults rather than requirements, because an IDE sets test variables 
 Cleanup is verified with a document-count diff across a run, never by exit status.
 
 - **Reference documents linked from a real provider title are left in place** (shared, deduplicated by provider id), while synthetic ones are always removed and use a per-test external id (`TestExternalId.New()`).
+- **A reference seeded by a browser test is removed when the run ends, not with its test** (`End2EndFixture.SeedVideoGameReferenceAsync`):
+  the admin smoke test exports every reference and imports them back, which restores one deleted in between.
 - Deleting a TV show cascades to its episodes.
 - **A document with no list page is the easiest to leak**: `explore_dismissal` appears in no UI, so tests register the undo (`DELETE /api/explore/{type}/dismiss/{externalId}`) as they dismiss.
 - **A reference created by the server in the background is not tracked by the test that triggered it.**

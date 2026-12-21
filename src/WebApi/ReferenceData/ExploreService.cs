@@ -75,10 +75,11 @@ public class ExploreService(
             {
                 // advanced for every entry examined, so the next page never reads again a run of titles the caller owns
                 cursor = entry.Rank;
-                if (!excludedIds.Add(entry.ExternalId)) continue; // tracked, dismissed or already on this page
-                if (excludedTitles.Contains(TitleNormalizer.NormalizeLoose(entry.Title))) continue;
+                if (!IsSuggestable(entry, excludedIds, excludedTitles)) continue;
 
-                items.Add(ToDto(entry, ratingSource, exploreRankings.DiscoverySource(type)));
+                var suggestion = ToDto(entry, ratingSource, exploreRankings.DiscoverySource(type));
+                suggestion.Synopsis = entry.Synopsis;
+                items.Add(suggestion);
             }
         }
 
@@ -91,6 +92,32 @@ public class ExploreService(
             CataloguePending = afterRank is null && items.Count == 0 && await catalogueRepository.CountAsync(type, ranking) == 0
         };
     }
+
+    /// <summary>
+    /// The games stored as similar to a referenced one, in the provider's order, without those the owner tracks or dismissed.
+    /// Only the discovery provider's list is read, since adding and dismissing read an id in that provider's number space.
+    /// </summary>
+    public async Task<IReadOnlyList<ExploreSuggestionDto>> GetSimilarGamesAsync(string ownerId, string? referenceId)
+    {
+        if (string.IsNullOrEmpty(referenceId)) return [];
+
+        const ExploreItemType type = ExploreItemType.VideoGame;
+        var reference = await videoGameReferenceRepository.FindByIdAsync(referenceId);
+        if (reference is null || !reference.SimilarGames.TryGetValue(exploreRankings.DiscoverySource(type), out var games) || games.Count == 0) return [];
+
+        var ratingSource = await ResolveRatingSourceAsync(type);
+        var excludedIds = await BuildExcludedExternalIdsAsync(type, ownerId);
+        var excludedTitles = await BuildExcludedTitlesAsync(type, ownerId);
+
+        return games
+            .Where(game => IsSuggestable(game, excludedIds, excludedTitles))
+            .Select(game => ToDto(game, ratingSource, exploreRankings.DiscoverySource(type)))
+            .ToList();
+    }
+
+    // false when tracked, dismissed or already suggested, adding the id to the excluded ones so a repeat is caught too
+    private static bool IsSuggestable(IDiscoveredTitle title, HashSet<string> excludedIds, HashSet<string> excludedTitles) =>
+        excludedIds.Add(title.ExternalId) && !excludedTitles.Contains(TitleNormalizer.NormalizeLoose(title.Title));
 
     /// <summary>
     /// Hides a title from the owner's Explore list until undone, idempotently.
@@ -170,7 +197,7 @@ public class ExploreService(
     }
 
     // the shown rating is the selected source's stored value, null when there is none
-    private ExploreSuggestionDto ToDto(ExploreCatalogueEntryModel entry, string ratingSource, string discoverySource)
+    private ExploreSuggestionDto ToDto(IDiscoveredTitle entry, string ratingSource, string discoverySource)
     {
         var hasRating = entry.Ratings.TryGetValue(ratingSource, out var rating);
         var linkSource = LinkSource(entry, ratingSource, discoverySource);
@@ -180,7 +207,6 @@ public class ExploreService(
             Title = entry.Title,
             Year = entry.Year,
             ImageUrl = entry.ImageUrl,
-            Synopsis = entry.Synopsis,
             Rating = hasRating ? rating : null,
             RatingScale = hasRating ? RatingSourceCatalog.ScaleOf(ratingSource) : null,
             ProviderUrl = linkSource is null ? null : entry.WebUrls[linkSource],
@@ -190,7 +216,7 @@ public class ExploreService(
 
     // The page a card links to: the site whose number it shows (an IMDb rating opens IMDb), else the discovery provider's page, which the refresh writes from the listing.
     // Null when neither is stored, and the card is then not a link, never a dead one.
-    private static string? LinkSource(ExploreCatalogueEntryModel entry, string ratingSource, string discoverySource)
+    private static string? LinkSource(IDiscoveredTitle entry, string ratingSource, string discoverySource)
     {
         if (entry.WebUrls.ContainsKey(ratingSource)) return ratingSource;
         return entry.WebUrls.ContainsKey(discoverySource) ? discoverySource : null;

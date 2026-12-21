@@ -40,6 +40,10 @@ public class VideoGameReference : IHasMatchedAliases
     [BsonElement("image_url")]
     public string? ImageUrl { get; set; }
 
+    /// <summary>Similar games per provider (see <see cref="Keeptrack.Domain.Models.VideoGameReferenceModel.SimilarGames"/>).</summary>
+    [BsonElement("similar_games")]
+    public Dictionary<string, List<SimilarGame>> SimilarGames { get; set; } = [];
+
     /// <summary>Last provider id adoption attempt per provider (see <see cref="Keeptrack.Domain.Models.VideoGameReferenceModel.ProviderAdoptionCheckedAt"/>).</summary>
     [BsonElement("provider_adoption_checked_at")]
     public Dictionary<string, DateTime> ProviderAdoptionCheckedAt { get; set; } = [];

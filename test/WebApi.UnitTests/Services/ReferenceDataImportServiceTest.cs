@@ -76,6 +76,23 @@ public class ReferenceDataImportServiceTest
         saved.ExternalIds.Should().Contain("imdb", "tt0113277");
     }
 
+    /// <summary>An archive exported before the target learned them must not erase the similar games it already holds.</summary>
+    [Fact]
+    public async Task ImportAsync_KeepsTheSimilarGames_OnlyTheTargetKnows()
+    {
+        var existing = VideoGame("target", ("igdb", "71"));
+        existing.SimilarGames["igdb"] = [new SimilarGameModel { ExternalId = "72", Title = "Portal 2" }];
+        _videoGames.Setup(r => r.FindAllAsync()).ReturnsAsync([existing]);
+        VideoGameReferenceModel? saved = null;
+        _videoGames.Setup(r => r.UpsertAsync(It.IsAny<VideoGameReferenceModel>()))
+            .Callback<VideoGameReferenceModel>(m => saved = m)
+            .ReturnsAsync((VideoGameReferenceModel m) => m);
+
+        await ImportAsync(new ReferenceDataImportPayload { VideoGames = [VideoGame("exported", ("igdb", "71"))] });
+
+        saved!.SimilarGames["igdb"].Should().ContainSingle().Which.ExternalId.Should().Be("72");
+    }
+
     [Fact]
     public async Task ImportAsync_FallsBackToTheExportedId_ForADocumentWithNoProviderId()
     {

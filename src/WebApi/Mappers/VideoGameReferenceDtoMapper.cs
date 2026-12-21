@@ -15,5 +15,7 @@ public partial class VideoGameReferenceDtoMapper
     [MapperIgnoreSource(nameof(VideoGameReferenceModel.LastEnrichedAt))]
     // bookkeeping for the admin reconciliation queue, of no interest to a detail page
     [MapperIgnoreSource(nameof(VideoGameReferenceModel.ProviderAdoptionCheckedAt))]
+    // filtered per caller before being shown (see ExploreService.GetSimilarGamesAsync)
+    [MapperIgnoreSource(nameof(VideoGameReferenceModel.SimilarGames))]
     public partial VideoGameReferenceDto ToDto(VideoGameReferenceModel model);
 }

@@ -26,7 +26,6 @@ Known debt and gaps, not yet scheduled.
 ## Providers
 
 - [ ] IGDB's `multiquery` and `where id = (1,2,3)` could refresh a whole sync page in one request instead of one per game.
-- [ ] IGDB's `similar_games` could power a "more like this" per item, independent of the Explore ranking.
 - [ ] Books outside English often get no rating, Open Library's coverage being thin there: a second fallback source would follow the `IBookRatingByIsbnLookup` pattern.
 
 ## Tests

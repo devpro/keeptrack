@@ -1,0 +1,21 @@
+@* The add and dismiss buttons of one suggestion, shared by its card and its list row, whose wrappers place them. *@
+@if (Busy)
+{
+    <span class="kt-icon-btn" aria-label="Adding"><span class="kt-icon-spin"><Icon Name="refresh" Size="15"/></span></span>
+}
+else
+{
+    <button type="button" class="kt-icon-btn" title="Add to my collection" aria-label="Add to my collection" @onclick="OnAdd">
+        <Icon Name="add-to-collection" Size="17"/>
+    </button>
+}
+<button type="button" class="kt-icon-btn" title="Dismiss" aria-label="Dismiss" disabled="@Busy" @onclick="OnDismiss">✕</button>
+
+@code {
+    /// <summary>Whether an add or a dismiss is in flight, which guards against a double click.</summary>
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter] public EventCallback OnAdd { get; set; }
+
+    [Parameter] public EventCallback OnDismiss { get; set; }
+}

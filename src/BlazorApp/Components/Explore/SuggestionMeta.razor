@@ -1,0 +1,19 @@
+@using System.Globalization
+
+@if (Item.Year > 0)
+{
+    <span>@Item.Year</span>
+}
+@if (Item.Rating is not null)
+{
+    <span class="kt-ref-rating"><span class="kt-ref-rating-star">★</span> @Item.Rating.Value.ToString("0.0", CultureInfo.InvariantCulture)</span>
+}
+@if (Item.ProviderUrl is not null)
+{
+    @* Names the destination, since a card that silently leaves the app is worse than one that says where it goes. *@
+    <span class="kt-explore-source"><Icon Name="external-link" Size="11"/> @Item.ProviderName</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public required ExploreSuggestionDto Item { get; set; }
+}

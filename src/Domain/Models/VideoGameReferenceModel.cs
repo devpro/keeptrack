@@ -43,6 +43,12 @@ public class VideoGameReferenceModel : IHasExternalIds
     public string? ImageUrl { get; set; }
 
     /// <summary>
+    /// The games each provider lists as similar, keyed by provider, since an id means nothing without the provider that issued it.
+    /// Stored with the details they come with, so showing them costs no provider call.
+    /// </summary>
+    public Dictionary<string, List<SimilarGameModel>> SimilarGames { get; set; } = [];
+
+    /// <summary>
     /// When this document last had a provider id looked up, keyed by provider,
     /// whether or not one was found (see <c>ReferenceEnrichmentService.TryAdoptDefaultVideoGameProviderAsync</c>).
     /// <para>

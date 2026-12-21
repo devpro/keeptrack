@@ -122,6 +122,80 @@ public class ExploreServiceTest
         page.Items.Should().ContainSingle().Which.ExternalId.Should().Be("2");
     }
 
+    private static SimilarGameModel Similar(string externalId, string title) => new()
+    {
+        ExternalId = externalId,
+        Title = title,
+        Year = 2011,
+        ImageUrl = "https://example.com/cover.jpg",
+        Ratings = new Dictionary<string, double> { ["igdb"] = 91.5, ["igdbcritic"] = 80 },
+        WebUrls = new Dictionary<string, string> { ["igdb"] = "https://www.igdb.com/games/similar" }
+    };
+
+    private void ReferenceWithSimilarGames(string provider, params SimilarGameModel[] games) =>
+        _videoGameReferenceRepository.Setup(r => r.FindByIdAsync("ref-a")).ReturnsAsync(new VideoGameReferenceModel
+        {
+            Id = "ref-a",
+            Title = "Portal",
+            TitleNormalized = "portal",
+            ExternalIds = new Dictionary<string, string> { [provider] = "71" },
+            SimilarGames = new Dictionary<string, List<SimilarGameModel>> { [provider] = [.. games] }
+        });
+
+    [Fact]
+    public async Task GetSimilarGamesAsync_KeepsTheProvidersOrder_AndMapsTheCard()
+    {
+        NoExclusions(ExploreItemType.VideoGame);
+        ReferenceWithSimilarGames("igdb", Similar("9", "Nine"), Similar("2", "Two"));
+
+        var games = await CreateService().GetSimilarGamesAsync("owner", "ref-a");
+
+        games.Select(g => g.ExternalId).Should().Equal("9", "2");
+        games[0].Title.Should().Be("Nine");
+        games[0].Year.Should().Be(2011);
+        games[0].ImageUrl.Should().Be("https://example.com/cover.jpg");
+        games[0].Rating.Should().Be(91.5);
+        games[0].RatingScale.Should().Be(100);
+        games[0].ProviderUrl.Should().Be("https://www.igdb.com/games/similar");
+        games[0].ProviderName.Should().Be("igdb", "the fake client is named after its key");
+    }
+
+    [Fact]
+    public async Task GetSimilarGamesAsync_LeavesOutWhatTheOwnerTracksOrDismissed()
+    {
+        NoExclusions(ExploreItemType.VideoGame);
+        ReferenceWithSimilarGames("igdb", Similar("1", "Tracked by id"), Similar("2", "Dismissed"), Similar("3", "Tracked: By Title"), Similar("4", "New"));
+        _videoGameRepository.Setup(r => r.FindLinkedReferenceIdsAsync("owner")).ReturnsAsync(["ref-b"]);
+        _videoGameReferenceRepository.Setup(r => r.FindExternalIdsAsync(It.Is<IReadOnlyCollection<string>>(c => c.Contains("ref-b")), "igdb")).ReturnsAsync(["1"]);
+        _dismissalRepository.Setup(r => r.FindDismissedExternalIdsAsync("owner", ExploreItemType.VideoGame, "igdb")).ReturnsAsync(["2"]);
+        _videoGameRepository.Setup(r => r.FindDistinctTitlesAsync("owner")).ReturnsAsync(["tracked by title"]);
+
+        var games = await CreateService().GetSimilarGamesAsync("owner", "ref-a");
+
+        games.Should().ContainSingle().Which.ExternalId.Should().Be("4");
+    }
+
+    /// <summary>Adding reads the id in the default provider's space, so a list of another provider's ids would add unrelated games.</summary>
+    [Fact]
+    public async Task GetSimilarGamesAsync_IgnoresTheListOfAProviderThatIsNotTheDefault()
+    {
+        NoExclusions(ExploreItemType.VideoGame);
+        ReferenceWithSimilarGames("rawg", Similar("9", "Nine"));
+
+        (await CreateService().GetSimilarGamesAsync("owner", "ref-a")).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("deleted")]
+    public async Task GetSimilarGamesAsync_IsEmpty_WhenTheGameHasNoReference(string? referenceId)
+    {
+        NoExclusions(ExploreItemType.VideoGame);
+
+        (await CreateService().GetSimilarGamesAsync("owner", referenceId)).Should().BeEmpty();
+    }
+
     [Fact]
     public async Task GetSuggestionsAsync_StopsAtTheRequestedCount_AndReportsACursorToContinueFrom()
     {

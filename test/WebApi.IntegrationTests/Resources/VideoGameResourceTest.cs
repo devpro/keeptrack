@@ -6,12 +6,14 @@ using System.Threading.Tasks;
 using AwesomeAssertions;
 using Bogus;
 using Keeptrack.Common.System;
+using Keeptrack.Domain.Models;
 using Keeptrack.Domain.Repositories;
 using Keeptrack.Infrastructure.MongoDb.Entities;
 using Keeptrack.WebApi.Contracts.Dto;
 using Keeptrack.WebApi.IntegrationTests.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
+using CopyType = Keeptrack.WebApi.Contracts.Dto.CopyType;
 
 namespace Keeptrack.WebApi.IntegrationTests.Resources;
 
@@ -105,6 +107,65 @@ public class VideoGameResourceTest(KestrelWebAppFactory<Program> factory)
         // the WishlistController filter probe, not a list-page UI filter, still real API behaviour
         var wishlisted = await GetAsync<PagedResult<VideoGameDto>>($"/{ResourceEndpoint}?IsWishlisted=true&search={title}");
         wishlisted.Items.Should().ContainSingle(x => x.Id == created.Id);
+    }
+
+    /// <summary>
+    /// The list is stored on the shared reference and filtered per caller, over the real MongoDB mapping and with no provider call.
+    /// </summary>
+    [Fact]
+    public async Task SimilarGames_ComeFromTheReference_WithoutWhatTheCallerDismissed()
+    {
+        string[] similarIds = [TestExternalId.New(), TestExternalId.New()];
+        using var scope = Factory.Services.CreateScope();
+        var reference = await scope.ServiceProvider.GetRequiredService<IVideoGameReferenceRepository>().UpsertAsync(new VideoGameReferenceModel
+        {
+            Title = "Similar Games Source",
+            TitleNormalized = "similar games source",
+            ExternalIds = new Dictionary<string, string> { ["igdb"] = TestExternalId.New() },
+            SimilarGames = new Dictionary<string, List<SimilarGameModel>>
+            {
+                ["igdb"] = similarIds.Select(id => new SimilarGameModel
+                {
+                    ExternalId = id,
+                    Title = $"Similar {id}",
+                    Year = 2011,
+                    Ratings = new Dictionary<string, double> { ["igdb"] = 91.5, ["igdbcritic"] = 91.5 },
+                    WebUrls = new Dictionary<string, string> { ["igdb"] = "https://www.igdb.com/games/similar" }
+                }).ToList()
+            }
+        });
+        TrackDocument("videogame_reference", reference.Id);
+
+        await GetAsync($"/{ResourceEndpoint}/{reference.Id}/similar", HttpStatusCode.Unauthorized);
+        await Authenticate();
+        var created = await CreateAsync($"/{ResourceEndpoint}", new VideoGameDto { Title = $"Similar-{Guid.NewGuid():N}", ReferenceId = reference.Id });
+
+        var all = await GetAsync<List<ExploreSuggestionDto>>($"/{ResourceEndpoint}/{created.Id}/similar");
+        all.Select(g => g.ExternalId).Should().Equal(similarIds);
+        all[0].Rating.Should().Be(91.5);
+        all[0].ProviderName.Should().Be("IGDB");
+
+        await PostNoContentAsync($"/api/explore/VideoGame/dismiss/{similarIds[0]}", new { });
+        TrackResource("/api/explore/VideoGame/dismiss", similarIds[0]);
+
+        var remaining = await GetAsync<List<ExploreSuggestionDto>>($"/{ResourceEndpoint}/{created.Id}/similar");
+        remaining.Should().ContainSingle().Which.ExternalId.Should().Be(similarIds[1]);
+    }
+
+    [Fact]
+    public async Task SimilarGames_AnswerNotFound_ForAGameTheCallerDoesNotOwn()
+    {
+        await Authenticate();
+        var created = await CreateAsync($"/{ResourceEndpoint}", new VideoGameDto { Title = $"Similar-{Guid.NewGuid():N}" });
+        (await GetAsync<List<ExploreSuggestionDto>>($"/{ResourceEndpoint}/{created.Id}/similar")).Should().BeEmpty();
+
+        // seeded through the repository, since only one identity signs in over HTTP
+        using var scope = Factory.Services.CreateScope();
+        var foreign = await scope.ServiceProvider.GetRequiredService<IVideoGameRepository>()
+            .CreateAsync(new VideoGameModel { OwnerId = $"other-{Guid.NewGuid():N}", Title = "Not the caller's" }, TestContext.Current.CancellationToken);
+        TrackDocument("videogame", foreign.Id);
+
+        await GetAsync($"/{ResourceEndpoint}/{foreign.Id}/similar", HttpStatusCode.NotFound);
     }
 
     /// <summary>

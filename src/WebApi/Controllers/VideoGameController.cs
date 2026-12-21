@@ -16,6 +16,7 @@ public class VideoGameController(
     IVideoGameRepository dataRepository,
     IVideoGameReferenceRepository referenceRepository,
     ReferenceEnrichmentService enrichmentService,
+    ExploreService exploreService,
     IServiceScopeFactory scopeFactory,
     ILogger<VideoGameController> logger)
     : DataCrudControllerBase<VideoGameDto, VideoGameModel>(mapper, dataRepository)
@@ -50,6 +51,21 @@ public class VideoGameController(
 
         model = await enrichmentService.LinkVideoGameReferenceAsync(model);
         return Ok(Mapper.ToDto(model));
+    }
+
+    /// <summary>
+    /// The games similar to this one, without those the caller tracks or dismissed.
+    /// Each is added or dismissed through the Explore endpoints.
+    /// The list is empty when the game has no reference, or the reference has no list from the default provider.
+    /// </summary>
+    [HttpGet("{id}/similar")]
+    [ProducesResponseType(200)]
+    [ProducesResponseType(404)]
+    public async Task<ActionResult<IReadOnlyList<ExploreSuggestionDto>>> GetSimilar(string id, CancellationToken cancellationToken)
+    {
+        var ownerId = this.GetUserId();
+        var model = await dataRepository.FindOneAsync(id, ownerId, cancellationToken);
+        return model is null ? NotFound() : Ok(await exploreService.GetSimilarGamesAsync(ownerId, model.ReferenceId));
     }
 
     /// <summary>

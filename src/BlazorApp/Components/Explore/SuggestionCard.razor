@@ -1,0 +1,27 @@
+@using Keeptrack.BlazorApp.Components.Inventory
+
+@* The card opens the title's provider page in a new tab, since a suggestion has no detail page yet,
+   and reading up on it shouldn't lose the page being worked through. *@
+<ItemGridCard Href="@Item.ProviderUrl" Target="_blank" LinkLabel="@LinkLabel(Item)" Title="@Item.Title" ImageUrl="@Item.ImageUrl">
+    <Actions>
+        <div class="kt-explore-actions">
+            <SuggestionActions Busy="Busy" OnAdd="OnAdd" OnDismiss="OnDismiss"/>
+        </div>
+    </Actions>
+    <MetaContent>
+        <SuggestionMeta Item="Item"/>
+    </MetaContent>
+</ItemGridCard>
+
+@code {
+    [Parameter, EditorRequired] public required ExploreSuggestionDto Item { get; set; }
+
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter] public EventCallback OnAdd { get; set; }
+
+    [Parameter] public EventCallback OnDismiss { get; set; }
+
+    // Where a card's link goes, spelled out for screen readers, since the visible cue is the provider name in the meta line, which the title doesn't repeat.
+    internal static string LinkLabel(ExploreSuggestionDto item) => $"{item.Title} on {item.ProviderName}";
+}

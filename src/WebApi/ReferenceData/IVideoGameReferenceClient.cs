@@ -14,6 +14,7 @@ public record VideoGameSearchResult(string ExternalId, string Title, int? Year, 
 /// unlike <see cref="BookDetails"/>'s single score.
 /// A game provider reports two scores on scales of its own (RAWG's 0 to 5 beside Metacritic's 0 to 100, IGDB's two 0 to 100),
 /// which the provider knows rather than the shared enrichment.
+/// <paramref name="SimilarGames"/> is null when the provider reports none by design, so a refresh through it leaves the stored lists alone.
 /// </summary>
 public record VideoGameDetails(
     string ExternalId,
@@ -23,7 +24,8 @@ public record VideoGameDetails(
     List<string> Genres,
     List<string> Platforms,
     string? ImageUrl,
-    Dictionary<string, ReferenceRatingModel>? Ratings = null);
+    Dictionary<string, ReferenceRatingModel>? Ratings = null,
+    List<SimilarGameModel>? SimilarGames = null);
 
 /// <summary>
 /// One entry of a provider's "top rated" page: what a discovery card needs, plus every score the provider reports, so switching the displayed source costs no call.

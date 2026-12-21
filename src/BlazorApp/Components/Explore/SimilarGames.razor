@@ -1,0 +1,62 @@
+@* The games similar to the one on the page, from its stored reference, with Explore's add and dismiss.
+   Nothing is shown when there is none, since a game with no reference, or a reference not refreshed yet, has no list to explain. *@
+@if (Items is { Count: > 0 } || _error is not null)
+{
+    <section class="kt-similar-games" aria-labelledby="similar-games-title">
+        <h2 class="kt-section-title" id="similar-games-title">More like this</h2>
+        @if (_error is not null)
+        {
+            <div class="alert alert-danger">@_error</div>
+        }
+        <div class="kt-item-grid">
+            @foreach (var item in Items ?? [])
+            {
+                <SuggestionCard @key="item.ExternalId" Item="item" Busy="@_busy.Contains(item.ExternalId)"
+                                OnAdd="() => AddAsync(item)" OnDismiss="() => DismissAsync(item)"/>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    [Inject] private VideoGameApiClient GameApi { get; set; } = null!;
+
+    [Inject] private ExploreApiClient ExploreApi { get; set; } = null!;
+
+    /// <summary>The caller's own game, fixed for the life of the component, so the page keys it by game and reference.</summary>
+    [Parameter, EditorRequired] public required string GameId { get; set; }
+
+    // Public, as [PersistentState] requires: the prerendered list carries over to the interactive circuit instead of being fetched again.
+    [PersistentState]
+    public List<ExploreSuggestionDto>? Items { get; set; }
+
+    private const string TypeName = nameof(ReferenceItemType.VideoGame);
+
+    private readonly HashSet<string> _busy = [];
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Items is not null) return;
+        try
+        {
+            Items = await GameApi.GetSimilarAsync(GameId);
+        }
+        catch (HttpRequestException)
+        {
+            // the game itself is still worth showing, so a failed extra stays inside its own section
+            _error = "Similar games could not be loaded.";
+        }
+    }
+
+    private Task AddAsync(ExploreSuggestionDto item) => ActAsync(item, () => ExploreApi.AddAsync(TypeName, item.ExternalId, item.Title, item.Year));
+
+    private Task DismissAsync(ExploreSuggestionDto item) => ActAsync(item, () => ExploreApi.DismissAsync(TypeName, item.ExternalId));
+
+    private async Task ActAsync(ExploreSuggestionDto item, Func<Task> action) =>
+        _error = await SuggestionAction.RunAsync(_busy, item, async () =>
+        {
+            await action();
+            Items?.Remove(item);
+        });
+}

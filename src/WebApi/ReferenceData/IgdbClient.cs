@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Keeptrack.Domain.Models;
 using Keeptrack.Domain.Services;
@@ -100,7 +101,8 @@ public class IgdbClient(HttpClient http, IgdbSettings settings) : VideoGameRefer
             game.Genres.Select(g => g.Name).OfType<string>().ToList(),
             game.Platforms.Select(p => p.Name).OfType<string>().ToList(),
             CoverUrl(game.Cover),
-            BuildRatings(game));
+            BuildRatings(game),
+            BuildSimilarGames(game));
     }
 
     public override async Task<IReadOnlyList<VideoGameTopRatedItem>> GetTopRatedGamesAsync(int page, string ratingSource, CancellationToken cancellationToken = default)
@@ -123,7 +125,7 @@ public class IgdbClient(HttpClient http, IgdbSettings settings) : VideoGameRefer
         var games = await QueryAsync(query, cancellationToken);
         return games.Select(g => new VideoGameTopRatedItem(
             g.Id.ToString(CultureInfo.InvariantCulture), g.Name ?? string.Empty, ParseYear(g.FirstReleaseDate), CoverUrl(g.Cover),
-            BuildRatings(g).ToDictionary(r => r.Key, r => r.Value.Value), g.Url)).ToList();
+            BuildRatingValues(g), g.Url)).ToList();
     }
 
     // the admin's candidate list shows a small portrait thumbnail, so a search hit keeps the box art
@@ -131,7 +133,9 @@ public class IgdbClient(HttpClient http, IgdbSettings settings) : VideoGameRefer
 
     private const string DetailFields =
         "fields name,summary,first_release_date,genres.name,platforms.name,cover.image_id," +
-        "rating,rating_count,aggregated_rating,aggregated_rating_count;";
+        "rating,rating_count,aggregated_rating,aggregated_rating_count," +
+        "similar_games.name,similar_games.first_release_date,similar_games.cover.image_id," +
+        "similar_games.rating,similar_games.aggregated_rating,similar_games.url;";
 
     // cover only, plus `url`, since a discovery card links to the game's IGDB page, keyed on a slug the id cannot be turned into
     private const string TopRatedFields =
@@ -206,6 +210,32 @@ public class IgdbClient(HttpClient http, IgdbSettings settings) : VideoGameRefer
         return ratings;
     }
 
+    // a suggestion shows the value alone, its scale coming from the source
+    private static Dictionary<string, double> BuildRatingValues(IgdbGame game) =>
+        BuildRatings(game).ToDictionary(r => r.Key, r => r.Value.Value);
+
+    /// <summary>
+    /// The games IGDB lists as similar, in its own order.
+    /// Each entry is read on its own, since a reference IGDB does not expand comes back as a bare id,
+    /// and reading the list as objects would then fail the details of the game itself.
+    /// </summary>
+    private static List<SimilarGameModel> BuildSimilarGames(IgdbGame game) =>
+        game.SimilarGames
+            .Where(entry => entry.ValueKind == JsonValueKind.Object)
+            .Select(entry => entry.Deserialize<IgdbGame>())
+            .OfType<IgdbGame>()
+            .Where(similar => !string.IsNullOrWhiteSpace(similar.Name))
+            .Select(similar => new SimilarGameModel
+            {
+                ExternalId = similar.Id.ToString(CultureInfo.InvariantCulture),
+                Title = similar.Name!,
+                Year = ParseYear(similar.FirstReleaseDate),
+                ImageUrl = CoverUrl(similar.Cover),
+                Ratings = BuildRatingValues(similar),
+                WebUrls = string.IsNullOrEmpty(similar.Url) ? [] : new Dictionary<string, string> { [RatingSourceCatalog.Igdb] = similar.Url }
+            })
+            .ToList();
+
     /// <summary>
     /// Makes a title a tenant typed safe inside an Apicalypse string literal.
     /// Quotes and backslashes are escaped and control characters dropped, since a raw <c>"</c> would end the literal and let the rest parse as query syntax.
@@ -267,6 +297,10 @@ public class IgdbClient(HttpClient http, IgdbSettings settings) : VideoGameRefer
         /// <summary>The game's page on igdb.com, requested rather than built, since it is keyed on a slug rather than <see cref="Id"/>.</summary>
         [JsonPropertyName("url")]
         public string? Url { get; set; }
+
+        /// <summary>Raw entries, see <see cref="BuildSimilarGames"/>.</summary>
+        [JsonPropertyName("similar_games")]
+        public List<JsonElement> SimilarGames { get; set; } = [];
     }
 
     /// <summary>An IGDB image is an <c>image_id</c> on its own record.</summary>

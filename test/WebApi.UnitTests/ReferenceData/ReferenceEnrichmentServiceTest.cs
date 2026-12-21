@@ -2314,6 +2314,58 @@ public class ReferenceEnrichmentServiceTest
         result.LastEnrichedAt.Should().NotBeNull();
     }
 
+    private static SimilarGameModel Similar(string externalId) => new() { ExternalId = externalId, Title = $"Similar {externalId}" };
+
+    /// <summary>
+    /// A null list is a provider that never reports similar games, and an empty one is an answer, so only the second replaces what is stored.
+    /// </summary>
+    [Theory]
+    [InlineData(true, new[] { "new" })]
+    [InlineData(false, new[] { "old" })]
+    public async Task RefreshVideoGameReferenceAsync_ReplacesOnlyItsOwnSimilarGames_WhenTheProviderReportsThem(bool reported, string[] expected)
+    {
+        var client = FakeVideoGameReferenceClient.Empty();
+        client.Details["1"] = new VideoGameDetails("1", "Some Game", 2020, null, [], [], null, SimilarGames: reported ? [Similar("new")] : null);
+        var reference = new VideoGameReferenceModel
+        {
+            Id = "reference-1",
+            Title = "Some Game",
+            TitleNormalized = "some game",
+            ExternalIds = new Dictionary<string, string> { ["igdb"] = "1" },
+            SimilarGames = new Dictionary<string, List<SimilarGameModel>> { ["igdb"] = [Similar("old")], ["other"] = [Similar("kept")] }
+        };
+        _videoGameReferenceRepository.Setup(r => r.UpsertAsync(It.IsAny<VideoGameReferenceModel>())).ReturnsAsync((VideoGameReferenceModel m) => m);
+        var service = CreateService(FakeTmdbClient.WithTvShowSearchResults(), videoGameClient: client);
+
+        var (result, _) = await service.RefreshVideoGameReferenceAsync(reference, TestContext.Current.CancellationToken);
+
+        result.SimilarGames["igdb"].Select(g => g.ExternalId).Should().Equal(expected);
+        result.SimilarGames["other"].Should().ContainSingle().Which.ExternalId.Should().Be("kept");
+    }
+
+    /// <summary>Resolution builds a new document over the existing one, so whatever it does not carry over is lost.</summary>
+    [Fact]
+    public async Task ResolveVideoGameAsync_StoresTheSimilarGames_AndKeepsTheOtherProvidersList()
+    {
+        var client = FakeVideoGameReferenceClient.Empty();
+        client.Details["1"] = new VideoGameDetails("1", "Some Game", 2020, null, [], [], null, SimilarGames: [Similar("new")]);
+        _videoGameReferenceRepository.Setup(r => r.FindByExternalIdAsync("igdb", "1")).ReturnsAsync(new VideoGameReferenceModel
+        {
+            Id = "reference-1",
+            Title = "Some Game",
+            TitleNormalized = "some game",
+            ExternalIds = new Dictionary<string, string> { ["igdb"] = "1" },
+            SimilarGames = new Dictionary<string, List<SimilarGameModel>> { ["other"] = [Similar("kept")] }
+        });
+        _videoGameReferenceRepository.Setup(r => r.UpsertAsync(It.IsAny<VideoGameReferenceModel>())).ReturnsAsync((VideoGameReferenceModel m) => m);
+        var service = CreateService(FakeTmdbClient.WithTvShowSearchResults(), videoGameClient: client);
+
+        var result = await service.ResolveVideoGameAsync("Some Game", 2020, "1", ReferenceLinkTarget.Item(ItemId, ItemOwnerId));
+
+        result.SimilarGames.Should().ContainKeys("igdb", "other");
+        result.SimilarGames["igdb"].Should().ContainSingle().Which.ExternalId.Should().Be("new");
+    }
+
     [Fact]
     public async Task RefreshVideoGameReferenceAsync_KeepsRatingsFromTheOtherProvider()
     {
@@ -2929,7 +2981,8 @@ public class ReferenceEnrichmentServiceTest
             TitleNormalized = "elden ring",
             Year = 2022,
             ExternalIds = new Dictionary<string, string> { ["igdb"] = "119133" },
-            Ratings = new Dictionary<string, ReferenceRatingModel> { ["igdb"] = new() { Value = 93.4, Scale = 100 } }
+            Ratings = new Dictionary<string, ReferenceRatingModel> { ["igdb"] = new() { Value = 93.4, Scale = 100 } },
+            SimilarGames = new Dictionary<string, List<SimilarGameModel>> { ["igdb"] = [Similar("7")] }
         };
         _videoGameReferenceRepository.Setup(r => r.FindByIdAsync("reference-1")).ReturnsAsync(keep);
         _videoGameReferenceRepository.Setup(r => r.FindByIdAsync("reference-2")).ReturnsAsync(absorbed);
@@ -2941,6 +2994,7 @@ public class ReferenceEnrichmentServiceTest
 
         kept.ExternalIds.Should().ContainKeys("rawg", "igdb");
         kept.Ratings.Should().ContainKeys("rawg", "igdb");
+        kept.SimilarGames.Should().ContainKey("igdb");
         kept.ImageUrl.Should().Be("https://media.rawg.io/elden-ring.jpg");
         itemsRepointed.Should().Be(3);
         _videoGameReferenceRepository.Verify(r => r.DeleteAsync("reference-2"), Times.Once);

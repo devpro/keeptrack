@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -47,6 +48,9 @@ public sealed class End2EndFixture : IAsyncLifetime
     private const string BlazorKestrelUrlOverride = "E2E_INTERNAL_BLAZOR_KESTREL_URL";
 
     private KestrelWebAppFactory<Keeptrack.WebApi.Program>? _webApiFactory;
+
+    // concurrent, since test classes seed in parallel
+    private readonly ConcurrentBag<string> _seededVideoGameReferenceIds = [];
 
     private KestrelWebAppFactory<Program>? _blazorFactory;
 
@@ -382,6 +386,21 @@ public sealed class End2EndFixture : IAsyncLifetime
     }
 
     /// <summary>
+    /// Stores a video game reference and returns its id, for what only a provider's answer would otherwise write.
+    /// <para>
+    /// Removed when the whole run ends rather than with its test:
+    /// <c>ReferenceDataAdminSmokeTest</c> exports every reference and imports them back in parallel, which would restore a document deleted in between.
+    /// </para>
+    /// </summary>
+    public async Task<string> SeedVideoGameReferenceAsync(VideoGameReferenceModel reference)
+    {
+        using var scope = _webApiFactory!.Services.CreateScope();
+        var id = (await scope.ServiceProvider.GetRequiredService<IVideoGameReferenceRepository>().UpsertAsync(reference)).Id!;
+        _seededVideoGameReferenceIds.Add(id);
+        return id;
+    }
+
+    /// <summary>
     /// Every ordering a domain's catalogue is maintained under, asked of the hosted app rather than hardcoded,
     /// since an entry filed under another ranking key is invisible to the page.
     /// Resolved from the API's container, since it depends on the deployment's discovery provider:
@@ -554,6 +573,7 @@ public sealed class End2EndFixture : IAsyncLifetime
         if (End2EndConfiguration.Enabled && !End2EndConfiguration.ReadOnly)
         {
             await RemoveSeededReferenceDataAsync();
+            await RemoveVideoGameReferencesAsync(_seededVideoGameReferenceIds);
             await RemoveEphemeralUserDocumentsAsync();
         }
 

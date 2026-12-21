@@ -171,6 +171,7 @@ public partial class ReferenceEnrichmentService
             Genres = details.Genres,
             Ratings = MergeProviderRatings(existing?.Ratings, details.Ratings, client.SupportedRatingSources),
             ImageUrl = PreferredImageUrl(client.ProviderKey, externalIds, existing?.ImageUrl, details.ImageUrl),
+            SimilarGames = MergeSimilarGames(existing?.SimilarGames, client.ProviderKey, details.SimilarGames),
             LastEnrichedAt = DateTime.UtcNow
         };
 
@@ -226,6 +227,7 @@ public partial class ReferenceEnrichmentService
         reference.Genres = details.Genres;
         reference.Ratings = MergeProviderRatings(reference.Ratings, details.Ratings, client.SupportedRatingSources);
         reference.ImageUrl = PreferredImageUrl(client.ProviderKey, reference.ExternalIds, reference.ImageUrl, details.ImageUrl);
+        reference.SimilarGames = MergeSimilarGames(reference.SimilarGames, client.ProviderKey, details.SimilarGames);
         reference.MatchedAliases = ReferenceAliasRule.TitleAndYear.Merge(reference.MatchedAliases, (details.Title, reference.Year, null, null));
         reference.LastEnrichedAt = DateTime.UtcNow;
 
@@ -575,6 +577,11 @@ public partial class ReferenceEnrichmentService
             keep.Ratings.TryAdd(source, rating);
         }
 
+        foreach (var (provider, games) in absorbed.SimilarGames)
+        {
+            keep.SimilarGames.TryAdd(provider, games);
+        }
+
         foreach (var (provider, checkedAt) in absorbed.ProviderAdoptionCheckedAt)
         {
             // the later attempt wins, so a merge can never move a re-attempt window backwards
@@ -650,6 +657,18 @@ public partial class ReferenceEnrichmentService
         && !string.IsNullOrEmpty(existingImageUrl)
             ? existingImageUrl
             : fetchedImageUrl ?? existingImageUrl;
+
+    /// <summary>
+    /// The stored lists with <paramref name="providerKey"/>'s one replaced by what it just reported.
+    /// A null report leaves the stored list, since that provider has no such answer to give.
+    /// </summary>
+    private static Dictionary<string, List<SimilarGameModel>> MergeSimilarGames(
+        Dictionary<string, List<SimilarGameModel>>? existing, string providerKey, List<SimilarGameModel>? reported)
+    {
+        var merged = existing ?? [];
+        if (reported is not null) merged[providerKey] = reported;
+        return merged;
+    }
 
     /// <summary>
     /// Records that a pass looked at a reference without fetching anything, so the staleness queue rotates past it (see <see cref="RefreshVideoGameReferenceAsync"/>).

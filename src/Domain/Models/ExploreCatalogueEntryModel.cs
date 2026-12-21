@@ -13,7 +13,7 @@ namespace Keeptrack.Domain.Models;
 /// Storing the ranking lets a user page deep into it through an indexed read, rather than re-pulling the provider's first pages on every request.
 /// </para>
 /// </summary>
-public class ExploreCatalogueEntryModel
+public class ExploreCatalogueEntryModel : IDiscoveredTitle
 {
     public string? Id { get; set; }
 

@@ -1,6 +1,5 @@
 @page "/explore"
 @attribute [Authorize]
-@using System.Globalization
 @using Keeptrack.BlazorApp.Components.Inventory
 @using Keeptrack.BlazorApp.Components.Shared
 @using Keeptrack.WebApi.Contracts.Dto
@@ -65,43 +64,7 @@ else if (Current is { } state)
             <div class="kt-item-grid">
                 @foreach (var item in items)
                 {
-                    @* The card opens the title's provider page in a new tab, since a suggestion has no detail page yet,
-                       and reading up on it shouldn't lose the list being worked through. *@
-                    <ItemGridCard Href="@item.ProviderUrl" Target="_blank" LinkLabel="@LinkLabel(item)"
-                                  Title="@item.Title" ImageUrl="@item.ImageUrl">
-                        <Actions>
-                            <div class="kt-explore-actions">
-                                @if (_busy.Contains(item.ExternalId))
-                                {
-                                    <span class="kt-icon-btn" aria-label="Adding"><span class="kt-icon-spin"><Icon Name="refresh" Size="15"/></span></span>
-                                }
-                                else
-                                {
-                                    <button type="button" class="kt-icon-btn" title="Add to my collection" aria-label="Add to my collection"
-                                            @onclick="() => AddAsync(item)">
-                                        <Icon Name="add-to-collection" Size="17"/>
-                                    </button>
-                                }
-                                <button type="button" class="kt-icon-btn" title="Dismiss" aria-label="Dismiss"
-                                        disabled="@_busy.Contains(item.ExternalId)" @onclick="() => DismissAsync(item)">✕</button>
-                            </div>
-                        </Actions>
-                        <MetaContent>
-                            @if (item.Year > 0)
-                            {
-                                <span>@item.Year</span>
-                            }
-                            @if (item.Rating is not null)
-                            {
-                                <span class="kt-ref-rating"><span class="kt-ref-rating-star">★</span> @item.Rating.Value.ToString("0.0", CultureInfo.InvariantCulture)</span>
-                            }
-                            @if (item.ProviderUrl is not null)
-                            {
-                                @* Names the destination, since a card that silently leaves the app is worse than one that says where it goes. *@
-                                <span class="kt-explore-source"><Icon Name="external-link" Size="11"/> @item.ProviderName</span>
-                            }
-                        </MetaContent>
-                    </ItemGridCard>
+                    <SuggestionCard Item="item" Busy="@_busy.Contains(item.ExternalId)" OnAdd="() => AddAsync(item)" OnDismiss="() => DismissAsync(item)"/>
                 }
             </div>
         }
@@ -118,41 +81,18 @@ else if (Current is { } state)
                             @if (item.ProviderUrl is not null)
                             {
                                 <a class="kt-item-title stretched-link" href="@item.ProviderUrl" target="_blank"
-                                   rel="noopener noreferrer" aria-label="@LinkLabel(item)">@item.Title</a>
+                                   rel="noopener noreferrer" aria-label="@SuggestionCard.LinkLabel(item)">@item.Title</a>
                             }
                             else
                             {
                                 <span class="kt-item-title">@item.Title</span>
                             }
                             <div class="kt-item-meta">
-                                @if (item.Year > 0)
-                                {
-                                    <span>@item.Year</span>
-                                }
-                                @if (item.Rating is not null)
-                                {
-                                    <span class="kt-ref-rating"><span class="kt-ref-rating-star">★</span> @item.Rating.Value.ToString("0.0", CultureInfo.InvariantCulture)</span>
-                                }
-                                @if (item.ProviderUrl is not null)
-                                {
-                                    <span class="kt-explore-source"><Icon Name="external-link" Size="11"/> @item.ProviderName</span>
-                                }
+                                <SuggestionMeta Item="item"/>
                             </div>
                         </div>
                         <div class="kt-explore-row-actions">
-                            @if (_busy.Contains(item.ExternalId))
-                            {
-                                <span class="kt-icon-btn" aria-label="Adding"><span class="kt-icon-spin"><Icon Name="refresh" Size="15"/></span></span>
-                            }
-                            else
-                            {
-                                <button type="button" class="kt-icon-btn" title="Add to my collection" aria-label="Add to my collection"
-                                        @onclick="() => AddAsync(item)">
-                                    <Icon Name="add-to-collection" Size="17"/>
-                                </button>
-                            }
-                            <button type="button" class="kt-icon-btn" title="Dismiss" aria-label="Dismiss"
-                                    disabled="@_busy.Contains(item.ExternalId)" @onclick="() => DismissAsync(item)">✕</button>
+                            <SuggestionActions Busy="@_busy.Contains(item.ExternalId)" OnAdd="() => AddAsync(item)" OnDismiss="() => DismissAsync(item)"/>
                         </div>
                     </div>
                 }
@@ -251,9 +191,6 @@ else if (Current is { } state)
         _ => "movies"
     };
 
-    // Where a card's link goes, spelled out for screen readers, since the visible cue is the provider name in the meta line, which the title doesn't repeat.
-    private static string LinkLabel(ExploreSuggestionDto item) => $"{item.Title} on {item.ProviderName}";
-
     protected override async Task OnInitializedAsync()
     {
         _view = ViewPreference.View;
@@ -336,25 +273,13 @@ else if (Current is { } state)
     private async Task DismissAsync(ExploreSuggestionDto item) => await ActAsync(item, () => Api.DismissAsync(TypeName, item.ExternalId));
 
     // Add and dismiss share everything but the call: run it, drop the card, and top the list up if it's getting short.
-    private async Task ActAsync(ExploreSuggestionDto item, Func<Task> action)
-    {
-        if (!_busy.Add(item.ExternalId)) return;
-        try
+    private async Task ActAsync(ExploreSuggestionDto item, Func<Task> action) =>
+        _error = await SuggestionAction.RunAsync(_busy, item, async () =>
         {
             await action();
             Current?.Items.Remove(item);
             await TopUpAsync();
-            _error = null;
-        }
-        catch (Exception)
-        {
-            _error = "Something went wrong - please try again.";
-        }
-        finally
-        {
-            _busy.Remove(item.ExternalId);
-        }
-    }
+        });
 
     // Keeps the list topped up after an add or dismiss by appending the next page below the current cards, without reshuffling what's on screen.
     // Continuing from the cursor asks for what comes next, in one indexed read, and is a no-op once the ranking is exhausted.

@@ -617,6 +617,9 @@ a.kt-item-row { color: inherit; text-decoration: none; }
 .kt-explore-row-actions { position: relative; z-index: 2; display: flex; align-items: center; gap: 0.4rem; }
 /* "↗ IMDb" in a suggestion's meta line: the card/row leaves the app when clicked, so it says where to. */
 .kt-explore-source { display: inline-flex; align-items: center; gap: 0.25rem; }
+/* "More like this" on a game's page: no card surrounds this grid, so its covers line up with the section title. */
+.kt-similar-games { margin-top: 1rem; }
+.kt-similar-games .kt-item-grid { padding-inline: 0; }
 
 .kt-grid-caption { padding: 0.5rem 0.15rem 0; }
 /* Two lines, clamped, since a single nowrap line truncates most real titles mid-word ("Project Hail M…").

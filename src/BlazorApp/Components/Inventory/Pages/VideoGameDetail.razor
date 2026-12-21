@@ -1,6 +1,7 @@
 @page "/video-games/{Id}"
 @attribute [Authorize]
 @inherits ReferenceLinkedDetailPageBase<VideoGameDto, VideoGameReferenceDto>
+@using Keeptrack.BlazorApp.Components.Explore
 @using Keeptrack.BlazorApp.Components.ReferenceData
 @using Keeptrack.BlazorApp.Components.ReferenceDataAdmin
 
@@ -271,6 +272,12 @@ else
     else
     {
         <button class="btn btn-sm btn-secondary mb-3" @onclick="StartDraftPlatform">+ Add platform</button>
+    }
+
+    @* Keyed by the reference too, so linking the game loads the section. *@
+    @if (!string.IsNullOrEmpty(Game.ReferenceId))
+    {
+        <SimilarGames @key="@($"{Game.Id}/{Game.ReferenceId}")" GameId="@(Game.Id!)"/>
     }
     </div>
 }

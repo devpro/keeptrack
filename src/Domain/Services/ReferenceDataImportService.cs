@@ -342,6 +342,11 @@ public static class ReferenceDataImportService
         imported.Synopsis = Coalesce(imported.Synopsis, existing.Synopsis);
         imported.ImageUrl = Coalesce(imported.ImageUrl, existing.ImageUrl);
         imported.Platforms = Coalesce(imported.Platforms, existing.Platforms);
+        // the import wins per provider, like the ratings
+        foreach (var (provider, games) in existing.SimilarGames)
+        {
+            imported.SimilarGames.TryAdd(provider, games);
+        }
         imported.Genres = Coalesce(imported.Genres, existing.Genres);
         imported.LastEnrichedAt ??= existing.LastEnrichedAt;
     }
