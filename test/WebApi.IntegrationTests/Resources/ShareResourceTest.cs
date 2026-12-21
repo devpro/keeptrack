@@ -6,6 +6,9 @@ using AwesomeAssertions;
 using Keeptrack.Testing.Shared.Authentication;
 using Keeptrack.WebApi.Contracts.Dto;
 using Keeptrack.WebApi.IntegrationTests.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using MongoDB.Bson;
+using MongoDB.Driver;
 using Xunit;
 
 namespace Keeptrack.WebApi.IntegrationTests.Resources;
@@ -149,6 +152,36 @@ public class ShareResourceTest(KestrelWebAppFactory<Program> factory)
 
         // collections are never copyable, so there is no copy route for them
         await PostNoContentAsync($"/api/shared-with-me/{share.Id}/collectibles/{favourite.Id}/copy", new { }, HttpStatusCode.NotFound);
+    }
+
+    /// <summary>
+    /// A grant stores its categories by name, since a stored number silently means another category once the enum changes.
+    /// A grant stored with numbers reads the same, so the application runs before or after `scripts/migrate-share-categories-to-names.js`.
+    /// </summary>
+    [Fact]
+    public async Task Categories_AreStoredByName_AndNumbersStillRead()
+    {
+        await Authenticate();
+        var share = await PostAsync<CreateShareRequestDto, ShareDto>("/api/shares", new CreateShareRequestDto
+        {
+            RecipientEmail = $"not-me-{Guid.NewGuid():N}@example.com",
+            IncludedCategories = [ShareCategory.Movies, ShareCategory.Cars],
+            EditableCategories = [ShareCategory.Cars]
+        });
+        TrackResource("/api/shares", share.Id);
+
+        var collection = Factory.Services.GetRequiredService<IMongoDatabase>().GetCollection<BsonDocument>("share");
+        var byId = Builders<BsonDocument>.Filter.Eq("_id", ObjectId.Parse(share.Id));
+        var stored = await collection.Find(byId).SingleAsync(TestContext.Current.CancellationToken);
+        stored["included_categories"].Should().Be(new BsonArray { "Movies", "Cars" });
+        stored["editable_categories"].Should().Be(new BsonArray { "Cars" });
+
+        await collection.UpdateOneAsync(byId,
+            Builders<BsonDocument>.Update.Set("included_categories", new BsonArray { 0, 7 }).Set("editable_categories", new BsonArray { 7 }),
+            cancellationToken: TestContext.Current.CancellationToken);
+        var read = (await GetAsync<List<ShareDto>>("/api/shares")).Should().ContainSingle(s => s.Id == share.Id).Subject;
+        read.IncludedCategories.Should().Equal(ShareCategory.Movies, ShareCategory.Cars);
+        read.EditableCategories.Should().Equal(ShareCategory.Cars);
     }
 
     [Fact]

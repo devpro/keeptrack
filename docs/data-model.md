@@ -26,6 +26,7 @@ Hand-written mappers would let a forgotten property fail silently, and runtime m
 An enum used in a Domain model needs a separate copy in `WebApi.Contracts`, since Contracts does not depend on Domain.
 Member names stay identical and DTO mappers set `EnumMappingStrategy.ByName`, so drift becomes a build diagnostic.
 MongoDB entities reuse the Domain enum directly.
+An enum is stored by member name, inside a list too (`topLevelOnly: false`), so reordering members is safe and renaming one needs a [migration](#migrations).
 
 `ImportMediaType` and `CopyType` exist in both namespaces, so a controller importing both aliases one.
 

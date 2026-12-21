@@ -16,7 +16,8 @@ internal static class InfrastructureServiceCollectionExtensions
             var pack = new ConventionPack
             {
                 new CamelCaseElementNameConvention(),
-                new EnumRepresentationConvention(BsonType.String),
+                // topLevelOnly defaults to true, which would store the members of an enum list as numbers
+                new EnumRepresentationConvention(BsonType.String, topLevelOnly: false),
                 new IgnoreExtraElementsConvention(true),
                 new IgnoreIfNullConvention(true)
             };
