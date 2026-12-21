@@ -171,5 +171,14 @@ public abstract class PageBase(IPage page)
 
     public Task<ListPage> OpenGearAsync() => NavigateAsync("Gear", new ListPage(Page, "/gear", "Gear"));
 
-    public Task<HomePage> LogoutAsync() => NavigateAsync("Log out", new HomePage(Page));
+    /// <summary>
+    /// Waits for the signed-out sidebar, since Home carries the same title before and after the logout,
+    /// and a navigation started while the logout is in flight is aborted.
+    /// </summary>
+    public async Task<HomePage> LogoutAsync()
+    {
+        var home = await NavigateAsync("Log out", new HomePage(Page));
+        await Assertions.Expect(SidebarNav.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = "Sign in" })).ToBeVisibleAsync();
+        return home;
+    }
 }

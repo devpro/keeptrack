@@ -35,6 +35,22 @@ public partial class AuthSmokeTest(End2EndFixture fixture) : SmokeTestBase(fixtu
     }
 
     /// <summary>
+    /// The logout must load as a document, never as an enhanced navigation's fetch.
+    /// A circuit connecting after that fetch finds an address no page matches and loads it again, and this second logout replaces whatever page the user opened meanwhile.
+    /// </summary>
+    [Fact]
+    public async Task Logout_LoadsAsADocument()
+    {
+        // answers the circuit's WebSocket without a server, so that the click always comes before the circuit
+        await Page.RouteWebSocketAsync("**/_blazor**", _ => { });
+        var home = await new HomePage(Page).OpenAsync();
+
+        var request = await Page.RunAndWaitForRequestAsync(() => home.LogoutAsync(), "**/auth/logout");
+
+        Assert.True(request.IsNavigationRequest, "The logout link went through enhanced navigation.");
+    }
+
+    /// <summary>
     /// <c>FirebaseAuthenticationController.Callback</c> itself has no test below the browser:
     /// every other test here reaches it only through the fixture's own sign-in setup with a genuinely valid token.
     /// These three exercise its own validation, over a direct POST rather than a page navigation.

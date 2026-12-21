@@ -36,9 +36,8 @@ Known debt and gaps, not yet scheduled.
 - [ ] Move pure component logic (form state, the owned-version draft flow, filter URL round trips) into fast component tests, off the gated Playwright suite.
 - [ ] Consider a coverage threshold on the WebApi projects, so "every non-trivial piece of logic needs a test" is enforced rather than reviewed.
 - [ ] `StaleTokenRedirectSmokeTest.StaleFirebaseToken_On401_RedirectsToLogin_InsteadOfCrashingTheServerRender` failed once in a full parallel Playwright run on 2026-09-24 and passed twice alone.
+  220 repeats beside the full suite on 2026-12-21 did not reproduce it.
   It only opens `/account/manage/shared/{id}`, so the failure is load dependent: read its trace in `e2e-diagnostics` the next time it fails before raising any timeout.
-- [ ] `AuthSmokeTest.Logout_EndsTheSession` fails about one run in three, alone and in either authentication mode, with `net::ERR_ABORTED` on the navigation to `/books` that follows the logout.
-  The screenshot shows the logout done, so the navigation likely races the logout's own redirect.
 
 ## CI
 
@@ -48,3 +47,10 @@ Known debt and gaps, not yet scheduled.
 
 - [ ] `Microsoft.OpenApi` stays at 2.x: `Microsoft.AspNetCore.OpenApi` 10.x requires `[2.12.2, 3.0.0)` and its source generator fails to compile against 3.x, which only the net11.0 package supports.
 - [ ] `SharpCompress` (pulled in by `MongoDB.Driver`) is pinned transitively at 0.50.x: 1.0 is a major version, adopted once the driver supports it.
+
+## Features
+
+- [ ] Allow read-write household sharing on car, house and health journals.
+  Collection sharing in [Sharing](sharing.md) is read-only per `OwnerId`, so family members cannot co-edit shared journals.
+- [ ] Add a `DocSent` flag on `HealthRecord` to track whether reimbursement paperwork has been sent to an insurer.
+  `HealthMetricsService` already flags unbalanced records, so this is optional if pending reimbursements cover the workflow.

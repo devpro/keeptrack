@@ -48,6 +48,12 @@ Raising the hub limit only moves the cliff.
 Enhanced navigation swaps the DOM to the new page while the old component is still mounted, so a slow load finishing later paints the old page back over the new one, with the address bar showing the new one.
 `Home.razor`'s `ShouldRender` only renders while the browser is still on its route, and any page whose loading can outlast a click needs the same guard.
 
+### A link to a controller route skips enhanced navigation
+
+A link to a route no page matches (`/auth/logout`) carries `data-enhance-nav="false"`.
+Otherwise a click made before the circuit connects is a fetch, then the circuit finds an address its router does not know and loads it a second time, over whatever page the user opened meanwhile.
+`AuthSmokeTest.Logout_LoadsAsADocument` covers it.
+
 ### The pending-link watch never overwrites the user
 
 `PendingReferenceLink`, driven by `ReferenceLinkedDetailPageBase`, re-reads a just-created item for a few seconds to show its link once background resolution lands.
