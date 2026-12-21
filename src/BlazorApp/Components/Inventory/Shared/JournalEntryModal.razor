@@ -12,6 +12,10 @@
             </div>
             <div class="kt-modal-body">
                 @ChildContent
+                @if (Error is not null)
+                {
+                    <div class="alert alert-danger mt-3 mb-0">@Error</div>
+                }
             </div>
             <div class="kt-modal-footer">
                 <button class="btn btn-secondary" @onclick="OnCancel">Cancel</button>
@@ -33,6 +37,8 @@
     [Parameter, EditorRequired] public required string Title { get; set; }
 
     [Parameter, EditorRequired] public required RenderFragment ChildContent { get; set; }
+
+    [Parameter] public string? Error { get; set; }
 
     [Parameter, EditorRequired] public required EventCallback OnCancel { get; set; }
 

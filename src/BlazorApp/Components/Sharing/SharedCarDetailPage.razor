@@ -3,7 +3,7 @@
 @attribute [Authorize(Policy = "MemberOnly")]
 
 @* The recipient route for a shared car.
-   It reuses the owner's CarDetail page in read-only mode (ShareId set), which loads through the /api/shared-with-me endpoints instead of the caller-scoped /api/cars. *@
+   It reuses the owner's CarDetail page with ShareId set, which hides the owner's controls and loads through the /api/shared-with-me endpoints instead of the caller-scoped /api/cars. *@
 <CarDetail ShareId="@ShareId" Id="@Id"/>
 
 @code {

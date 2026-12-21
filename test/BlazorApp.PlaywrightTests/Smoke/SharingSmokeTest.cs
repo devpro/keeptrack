@@ -74,6 +74,51 @@ public class SharingSmokeTest(End2EndFixture fixture) : SmokeTestBase(fixture)
     }
 
     /// <summary>
+    /// A house shared with write access: the recipient adds and edits entries, while the house itself and the deletion of an entry stay the owner's.
+    /// Revoking while the page is open refuses the next save in the modal, instead of ending the circuit.
+    /// </summary>
+    [Fact]
+    public async Task ShareAnEditableHouse_RecipientAddsAndEditsEntries_ButNeverDeletes()
+    {
+        SkipIfReadOnly();
+
+        var tag = Guid.NewGuid().ToString("N")[..8];
+        var houseName = $"E2e Share House {tag}";
+        var label = $"E2e House {tag}";
+        await CreateItemAsync("api/houses", new HouseDto { Name = houseName, PropertyType = PropertyType.House });
+
+        var sharing = await new SharingOwnerPage(Page).OpenAsync();
+        await sharing.ToggleCategoryAsync("Houses");
+        await sharing.AllowEditingAsync("Houses");
+        await sharing.FillRecipientEmailAsync(Fixture.SignedInEmail);
+        await sharing.FillLabelAsync(label);
+        await sharing.CreateShareAsync();
+        await Assertions.Expect(sharing.ActiveShareRow(label)).ToContainTextAsync("Houses (can edit)");
+
+        var shareId = await FindShareIdByLabelAsync(Fixture.ApiHttpClient, label);
+        TrackCleanup(() => Fixture.DeleteItemAsync($"api/shares/{shareId}"));
+
+        var collection = await new SharedWithMePage(Page).OpenCollectionByIdAsync(shareId);
+        await collection.SelectTabAsync("Houses");
+        var house = await collection.OpenHouseAsync(houseName);
+        await Assertions.Expect(house.TitleInput).ToBeDisabledAsync();
+
+        await house.OpenAddEntryAsync();
+        await house.SaveEntryAsync($"Added {tag}");
+        await Assertions.Expect(house.EntryRow($"Added {tag}")).ToBeVisibleAsync();
+
+        await house.OpenEditEntryAsync($"Added {tag}");
+        await house.SaveEntryAsync($"Edited {tag}");
+        await Assertions.Expect(house.EntryRow($"Edited {tag}")).ToBeVisibleAsync();
+        await Assertions.Expect(house.DeleteEntryButtons).ToHaveCountAsync(0);
+
+        await house.OpenEditEntryAsync($"Edited {tag}");
+        await Fixture.DeleteItemAsync($"api/shares/{shareId}");
+        await house.SaveEntryAsync($"Refused {tag}");
+        await Assertions.Expect(house.EntryError).ToHaveTextAsync("This journal is no longer shared.");
+    }
+
+    /// <summary>
     /// The collection categories (collectibles, gear) are the third sharing shape: a read-only list with search, sort and filters like media, but no shared reference to copy.
     /// So no per-row "add to my collection" action, no "In collection" badge, and no read-only detail page, unlike personal categories.
     /// This pins that view-only-list distinction, self-shared to the fixture's own email.

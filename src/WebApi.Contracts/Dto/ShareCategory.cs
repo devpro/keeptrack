@@ -27,10 +27,10 @@ public enum ShareCategory
     /// <summary>The caller's gear (view-only list, never copyable).</summary>
     Gears,
 
-    /// <summary>The caller's cars (personal, view-only, never copyable).</summary>
+    /// <summary>The caller's cars (personal, never copyable, journal entries editable when the grant allows it).</summary>
     Cars,
 
-    /// <summary>The caller's houses (personal, view-only, never copyable).</summary>
+    /// <summary>The caller's houses (personal, never copyable, journal entries editable when the grant allows it).</summary>
     Houses,
 
     /// <summary>The caller's health journal (personal, view-only, never copyable).</summary>

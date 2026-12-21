@@ -13,8 +13,9 @@ That last endpoint is the app's one deliberately anonymous read, backing a stati
 
 ## Collection sharing
 
-An owner grants an account, named by its email, read-only access to whole categories of their data (`ShareController` for the owner, `SharedWithMeController` for the recipient).
-A grant is a `share` document: owner, owner display name (denormalized from the claims, so the recipient's list names the sharer without a user directory), recipient email, included categories, and a label only the owner sees.
+An owner grants an account, named by its email, access to whole categories of their data, read-only except the [journal entries](#editable-journals) it opens (`ShareController` for the owner, `SharedWithMeController` for the recipient).
+A grant is a `share` document: owner, owner display name (denormalized from the claims, so the recipient's list names the sharer without a user directory), recipient email, included categories, editable categories,
+and a label only the owner sees.
 
 - **Granularity is the whole category**, never per item.
 - **The recipient is an account, not a link**, so nothing sensitive rides in a URL.
@@ -29,13 +30,26 @@ Kind         | Categories                                   | Recipient sees    
 -------------|----------------------------------------------|---------------------------------------------------------|---------
 `Media`      | Movies, TV shows, books, albums, video games | The owner's list, with an "add to my collection" action | Yes
 `Collection` | Collectibles, gear                           | The owner's list, read only                             | No
-`Personal`   | Cars, houses, health                         | A read-only detail view with history and metrics        | No
+`Personal`   | Cars, houses, health                         | A detail view with history and metrics                  | No
 
 Health is never bundled: enabling it asks through `ConfirmModal`.
 
+### Editable journals
+
+A grant lists the cars and houses categories whose journal entries its recipient can add and edit (`ShareModel.EditableCategories`), so a household keeps one journal.
+
+- **Only the owner deletes an entry or changes the car or house itself**, and no shared route exists for either.
+- **An entry stays the owner's**: it is written with the owner's id, and its parent comes from the route the grant was checked for, never from the body.
+- `ShareCategoryClassifier.HasEditableEntries` decides which categories qualify.
+  Health does not: its records are one person's medical history, where a car or a house belongs to a household.
+- A write through a read-only grant answers 403 rather than 404, since its recipient already sees the journal.
+- Two people editing the same entry overwrite each other, the last save winning, as in two tabs of one account.
+- The fuel type suggestions are the recipient's own, not the owner's.
+- A grant is never modified: changing its rights means revoking it and sharing again.
+
 ### Security
 
-- **Every read and copy goes through `ResolveGrantAsync`**: it loads the grant, checks the caller's authenticated email against `RecipientEmail`, and checks the category is included, so a share id alone never grants access.
+- **Every read, copy and write goes through `ResolveGrantAsync`**: it loads the grant, checks the caller's authenticated email against `RecipientEmail`, and checks the category is included, so a share id alone never grants access.
 - Emails are normalized lowercase on store and on match.
 - An account whose provider yields no `email` claim (a GitHub account with a private email) cannot be matched, so the owner shares to the email the friend signs in with.
 - Revoking deletes one owner-scoped document, and the recipient's next read returns nothing.
@@ -54,6 +68,6 @@ Keeping `ReferenceId` makes the copy instantly linked, since reference data is s
 - Media and collection categories render through the real `InventoryList` in read-only mode, so search, sort, filters, thumbnails and the grid all work,
   and per-type meta rows (`Components/Inventory/Meta/*MetaRow.razor`) are shared with the owner's pages.
 - Personal categories reuse the owner's own detail pages (`CarDetail`, `HouseDetail`, `HealthProfileDetail`) through a `ShareId` parameter that switches the data source to the shared endpoints
-  and hides every edit affordance (`CanEdit => ShareId is null`).
+  and hides the owner's controls (`CanEdit => ShareId is null`), while `CanEditEntries` keeps the entry form for an editable journal.
   Thin route wrappers (`Shared{Car,House,Health}DetailPage`) own the routes and the authorization.
 - Metrics reuse the same metrics services, through one generic `SharedDetailDto<TParent, TChild, TMetrics>`.

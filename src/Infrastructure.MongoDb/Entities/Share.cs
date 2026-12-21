@@ -25,6 +25,10 @@ public class Share
     [BsonElement("included_categories")]
     public List<ShareCategory> IncludedCategories { get; set; } = [];
 
+    // empty on a document with no such field, so a grant is read-only unless it says otherwise
+    [BsonElement("editable_categories")]
+    public List<ShareCategory> EditableCategories { get; set; } = [];
+
     public string? Label { get; set; }
 
     [BsonElement("created_at")]

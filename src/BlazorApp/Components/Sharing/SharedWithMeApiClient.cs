@@ -1,4 +1,6 @@
 using System.Text;
+using Keeptrack.BlazorApp.Components.Shared;
+using Keeptrack.Common.System;
 using Keeptrack.WebApi.Contracts.Dto;
 
 namespace Keeptrack.BlazorApp.Components.Sharing;
@@ -29,7 +31,7 @@ public sealed class SharedWithMeApiClient(HttpClient http)
     public Task<SharedCategoryPageDto<CollectibleDto>?> GetCollectiblesAsync(string shareId, SharedListQuery query) => GetPageAsync<CollectibleDto>(shareId, "collectibles", query);
     public Task<SharedCategoryPageDto<GearDto>?> GetGearAsync(string shareId, SharedListQuery query) => GetPageAsync<GearDto>(shareId, "gear", query);
 
-    // Personal categories (cars, houses, health): a list plus a read-only detail, never copyable.
+    // Personal categories (cars, houses, health): a list plus a detail, never copyable.
     public async Task<List<CarDto>> GetCarsAsync(string shareId) => await GetListAsync<CarDto>(shareId, "cars");
     public async Task<List<HouseDto>> GetHousesAsync(string shareId) => await GetListAsync<HouseDto>(shareId, "houses");
     public async Task<List<HealthProfileDto>> GetHealthProfilesAsync(string shareId) => await GetListAsync<HealthProfileDto>(shareId, "health-profiles");
@@ -40,6 +42,21 @@ public sealed class SharedWithMeApiClient(HttpClient http)
         http.GetFromJsonAsync<SharedDetailDto<HouseDto, HouseHistoryDto, HouseMetricsDto>>($"/api/shared-with-me/{shareId}/houses/{houseId}");
     public Task<SharedDetailDto<HealthProfileDto, HealthRecordDto, HealthMetricsDto>?> GetHealthProfileAsync(string shareId, string profileId) =>
         http.GetFromJsonAsync<SharedDetailDto<HealthProfileDto, HealthRecordDto, HealthMetricsDto>>($"/api/shared-with-me/{shareId}/health-profiles/{profileId}");
+
+    /// <summary>
+    /// Adds a journal entry, or updates it when it has an id.
+    /// It throws <see cref="ApiRequestException"/> with the API's own message, since the owner can revoke the grant while the page is open.
+    /// </summary>
+    /// <param name="segment">The journal's route segment, for example <c>cars</c>.</param>
+    public async Task SaveEntryAsync<TEntry>(string shareId, string segment, string parentId, TEntry entry)
+        where TEntry : IHasId
+    {
+        var url = $"/api/shared-with-me/{shareId}/{segment}/{Uri.EscapeDataString(parentId)}/history";
+        var response = string.IsNullOrEmpty(entry.Id)
+            ? await http.PostAsJsonAsync(url, entry)
+            : await http.PutAsJsonAsync($"{url}/{entry.Id}", entry);
+        await response.EnsureSuccessOrThrowAsync();
+    }
 
     public Task<CopyResultDto<MovieDto>?> CopyMovieAsync(string shareId, string itemId) => CopyAsync<MovieDto>(shareId, "movies", itemId);
     public Task<CopyResultDto<TvShowDto>?> CopyTvShowAsync(string shareId, string itemId) => CopyAsync<TvShowDto>(shareId, "tv-shows", itemId);

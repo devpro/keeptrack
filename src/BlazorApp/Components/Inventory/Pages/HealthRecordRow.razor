@@ -21,7 +21,10 @@
         <td>
             <div class="d-flex gap-1 justify-content-end">
                 <button class="kt-icon-btn" title="Edit this entry" aria-label="Edit this entry" @onclick="() => OnEdit.InvokeAsync(Entry)">✎</button>
-                <button class="kt-icon-btn" title="Delete this entry" aria-label="Delete this entry" @onclick="() => OnDelete.InvokeAsync(Entry.Id!)">✕</button>
+                @if (CanDelete)
+                {
+                    <button class="kt-icon-btn" title="Delete this entry" aria-label="Delete this entry" @onclick="() => OnDelete.InvokeAsync(Entry.Id!)">✕</button>
+                }
             </div>
         </td>
     }
@@ -32,6 +35,9 @@
 
     /// <summary>Read-only mode (a recipient viewing a shared health journal) hides the edit and delete column.</summary>
     [Parameter] public bool ReadOnly { get; set; }
+
+    /// <summary>False for a recipient who can edit entries, since only the owner deletes one.</summary>
+    [Parameter] public bool CanDelete { get; set; } = true;
 
     /// <summary>Computed by HealthMetricsService through the parent's metrics, never re-derived here, so the balance rule lives in one place.</summary>
     [Parameter] public bool IsUnbalanced { get; set; }

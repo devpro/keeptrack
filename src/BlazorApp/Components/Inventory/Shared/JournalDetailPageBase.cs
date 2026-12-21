@@ -1,3 +1,4 @@
+using System.Net;
 using Keeptrack.BlazorApp.Components.Inventory.Clients;
 using Keeptrack.BlazorApp.Components.Shared;
 using Keeptrack.BlazorApp.Components.Sharing;
@@ -26,14 +27,18 @@ public abstract class JournalDetailPageBase<TParent, TEntry, TMetrics>
     [Parameter] public required string Id { get; set; }
 
     /// <summary>
-    /// Set when a recipient views the journal as shared with them, read-only.
-    /// Those reads go through the shared-with-me endpoints, since the owner's own endpoints are scoped to the caller and would answer 404.
+    /// Set when a recipient views the journal as shared with them.
+    /// Those reads and writes go through the shared-with-me endpoints, since the owner's own endpoints are scoped to the caller and would answer 404.
     /// </summary>
     [Parameter] public string? ShareId { get; set; }
 
     [Inject] private SharedWithMeApiClient SharedApi { get; set; } = null!;
 
+    /// <summary>The owner's rights: editing the parent and deleting an entry.</summary>
     protected bool CanEdit => ShareId is null;
+
+    /// <summary>Whether entries can be added and edited, by the owner or by a recipient whose grant allows it.</summary>
+    protected bool CanEditEntries => CanEdit || _sharedEntriesEditable;
 
     /// <summary>The sharer's display name, for a recipient's breadcrumb.</summary>
     protected string? OwnerName { get; private set; }
@@ -56,6 +61,9 @@ public abstract class JournalDetailPageBase<TParent, TEntry, TMetrics>
 
     /// <summary>The entry list's query parameter naming the parent, for example <c>CarId</c>.</summary>
     protected abstract string ParentIdQueryKey { get; }
+
+    /// <summary>The journal's route segment under a share, for example <c>cars</c>.</summary>
+    protected abstract string SharedSegment { get; }
 
     protected abstract Task<TMetrics> GetMetricsAsync();
 
@@ -85,10 +93,14 @@ public abstract class JournalDetailPageBase<TParent, TEntry, TMetrics>
 
     protected bool ShowDiscardConfirm { get; private set; }
 
+    /// <summary>Why the last save was refused, shown in the modal, which stays open so nothing typed is lost.</summary>
+    protected string? SaveError { get; private set; }
+
     protected bool IsEditMode => !string.IsNullOrEmpty(ModalEntry?.Id);
 
     private Dictionary<int, List<TEntry>> _entriesByYear = [];
     private TEntry? _pristineModalEntry;
+    private bool _sharedEntriesEditable;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -143,7 +155,19 @@ public abstract class JournalDetailPageBase<TParent, TEntry, TMetrics>
     protected async Task SaveModalEntryAsync()
     {
         if (ModalEntry is null) return;
-        if (IsEditMode) await EntryApi.UpdateAsync(ModalEntry);
+        if (ShareId is not null)
+        {
+            try
+            {
+                await SharedApi.SaveEntryAsync(ShareId, SharedSegment, Id, ModalEntry);
+            }
+            catch (ApiRequestException exception)
+            {
+                SaveError = exception.StatusCode == HttpStatusCode.NotFound ? "This journal is no longer shared." : exception.Message;
+                return;
+            }
+        }
+        else if (IsEditMode) await EntryApi.UpdateAsync(ModalEntry);
         else await EntryApi.AddAsync(ModalEntry);
 
         ShowModal = false;
@@ -160,6 +184,7 @@ public abstract class JournalDetailPageBase<TParent, TEntry, TMetrics>
     {
         ModalEntry = entry;
         _pristineModalEntry = CloneEntry(entry);
+        SaveError = null;
         ShowModal = true;
     }
 
@@ -184,6 +209,7 @@ public abstract class JournalDetailPageBase<TParent, TEntry, TMetrics>
 
         JournalParent = detail.Parent;
         OwnerName = detail.OwnerDisplayName;
+        _sharedEntriesEditable = detail.CanEditEntries;
         JournalEntries = NewestFirst(detail.Children);
         JournalMetrics = detail.Metrics;
         BuildDerivedState();

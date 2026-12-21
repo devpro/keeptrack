@@ -30,5 +30,6 @@ public partial class ShareDtoMapper
     [MapperIgnoreSource(nameof(ShareModel.RecipientEmail))]
     [MapperIgnoreSource(nameof(ShareModel.Label))]
     [MapperIgnoreSource(nameof(ShareModel.CreatedAt))]
+    [MapperIgnoreSource(nameof(ShareModel.EditableCategories))]
     public partial SharedCollectionSummaryDto ToSummaryDto(ShareModel model);
 }

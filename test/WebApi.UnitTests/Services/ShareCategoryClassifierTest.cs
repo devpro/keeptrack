@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using AwesomeAssertions;
 using Keeptrack.Domain.Models;
 using Keeptrack.Domain.Services;
@@ -37,5 +39,12 @@ public class ShareCategoryClassifierTest
     {
         ShareCategoryClassifier.KindOf(category).Should().Be(ShareKind.Personal);
         ShareCategoryClassifier.IsCopyable(category).Should().BeFalse();
+    }
+
+    [Fact]
+    public void OnlyCarsAndHouses_HaveEditableEntries()
+    {
+        Enum.GetValues<ShareCategory>().Where(ShareCategoryClassifier.HasEditableEntries)
+            .Should().BeEquivalentTo([ShareCategory.Cars, ShareCategory.Houses]);
     }
 }

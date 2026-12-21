@@ -12,7 +12,8 @@ namespace Keeptrack.WebApi.Controllers;
 /// <summary>
 /// The recipient side of sharing: browsing collections shared with the caller, read-only with the search,
 /// filters and sort of the caller's own lists, and copying a media item into the caller's collection.
-/// Every read and copy verifies server side that the grant is addressed to the caller's email and includes the category, so a share id alone never grants access.
+/// A grant can also let the caller add and edit the journal entries of a car or a house, which stay the sharer's.
+/// Every read, copy and write verifies server side that the grant is addressed to the caller's email and includes the category, so a share id alone never grants access.
 /// Member only, since sharing is outside the free preview tier.
 /// </summary>
 [ApiController]
@@ -161,7 +162,7 @@ public class SharedWithMeController(
     public Task<ActionResult<CopyResultDto<VideoGameDto>>> CopyVideoGame(string shareId, string itemId) =>
         CopyAsync(shareId, DomainShareCategory.VideoGames, itemId, videoGameRepository, videoGameMapper, SharedItemCopyService.CopyVideoGame, VideoGameKey);
 
-    // ---- personal reads (cars, houses, health): a list and a read-only detail, never copyable ----
+    // ---- personal reads (cars, houses, health): a list and a detail, never copyable ----
 
     [HttpGet("{shareId}/cars")]
     [ProducesResponseType(200)]
@@ -181,7 +182,7 @@ public class SharedWithMeController(
             return NotFound();
         }
 
-        var (car, history, ownerName) = loaded.Value;
+        var (car, history, share) = loaded.Value;
         var entries = history.ConvertAll(carHistoryMapper.ToDto);
         // the station catalogue is shared, so the recipient sees the owner's station names with no ownership check
         await CarStationHydrator.HydrateAsync(entries, carStationRepository);
@@ -190,7 +191,8 @@ public class SharedWithMeController(
             Parent = carMapper.ToDto(car),
             Children = entries,
             Metrics = carMetricsMapper.ToDto(CarMetricsService.ComputeMetrics(history)),
-            OwnerDisplayName = ownerName
+            CanEditEntries = share.EditableCategories.Contains(DomainShareCategory.Cars),
+            OwnerDisplayName = share.OwnerDisplayName
         });
     }
 
@@ -212,13 +214,14 @@ public class SharedWithMeController(
             return NotFound();
         }
 
-        var (house, history, ownerName) = loaded.Value;
+        var (house, history, share) = loaded.Value;
         return Ok(new SharedDetailDto<HouseDto, HouseHistoryDto, HouseMetricsDto>
         {
             Parent = houseMapper.ToDto(house),
             Children = history.ConvertAll(houseHistoryMapper.ToDto),
             Metrics = houseMetricsMapper.ToDto(HouseMetricsService.ComputeMetrics(history)),
-            OwnerDisplayName = ownerName
+            CanEditEntries = share.EditableCategories.Contains(DomainShareCategory.Houses),
+            OwnerDisplayName = share.OwnerDisplayName
         });
     }
 
@@ -240,14 +243,60 @@ public class SharedWithMeController(
             return NotFound();
         }
 
-        var (profile, records, ownerName) = loaded.Value;
+        var (profile, records, share) = loaded.Value;
         return Ok(new SharedDetailDto<HealthProfileDto, HealthRecordDto, HealthMetricsDto>
         {
             Parent = healthProfileMapper.ToDto(profile),
             Children = records.ConvertAll(healthRecordMapper.ToDto),
             Metrics = healthMetricsMapper.ToDto(HealthMetricsService.ComputeMetrics(records)),
-            OwnerDisplayName = ownerName
+            CanEditEntries = share.EditableCategories.Contains(DomainShareCategory.Health),
+            OwnerDisplayName = share.OwnerDisplayName
         });
+    }
+
+    // ---- journal entry writes (cars, houses): add and edit only, deleting being the sharer's alone ----
+
+    [HttpPost("{shareId}/cars/{carId}/history")]
+    [ProducesResponseType(201)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
+    public Task<IActionResult> AddCarEntry(string shareId, string carId, [FromBody] CarHistoryDto entry) =>
+        WriteEntryAsync(shareId, DomainShareCategory.Cars, carId, null, ToCarEntry(carId, entry), x => x.CarId, carRepository, carHistoryRepository, carHistoryMapper);
+
+    [HttpPut("{shareId}/cars/{carId}/history/{entryId}")]
+    [ProducesResponseType(204)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
+    public Task<IActionResult> UpdateCarEntry(string shareId, string carId, string entryId, [FromBody] CarHistoryDto entry) =>
+        WriteEntryAsync(shareId, DomainShareCategory.Cars, carId, entryId, ToCarEntry(carId, entry), x => x.CarId, carRepository, carHistoryRepository, carHistoryMapper);
+
+    [HttpPost("{shareId}/houses/{houseId}/history")]
+    [ProducesResponseType(201)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
+    public Task<IActionResult> AddHouseEntry(string shareId, string houseId, [FromBody] HouseHistoryDto entry) =>
+        WriteEntryAsync(shareId, DomainShareCategory.Houses, houseId, null, ToHouseEntry(houseId, entry), x => x.HouseId, houseRepository, houseHistoryRepository, houseHistoryMapper);
+
+    [HttpPut("{shareId}/houses/{houseId}/history/{entryId}")]
+    [ProducesResponseType(204)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
+    public Task<IActionResult> UpdateHouseEntry(string shareId, string houseId, string entryId, [FromBody] HouseHistoryDto entry) =>
+        WriteEntryAsync(shareId, DomainShareCategory.Houses, houseId, entryId, ToHouseEntry(houseId, entry), x => x.HouseId, houseRepository, houseHistoryRepository, houseHistoryMapper);
+
+    // the parent comes from the route the grant was checked for, never from the body
+    private CarHistoryModel ToCarEntry(string carId, CarHistoryDto entry)
+    {
+        var model = carHistoryMapper.ToModel(entry);
+        model.CarId = carId;
+        return model;
+    }
+
+    private HouseHistoryModel ToHouseEntry(string houseId, HouseHistoryDto entry)
+    {
+        var model = houseHistoryMapper.ToModel(entry);
+        model.HouseId = houseId;
+        return model;
     }
 
     // ---- match keys (the creator is the book author or album artist, null for the rest) ----
@@ -432,7 +481,7 @@ public class SharedWithMeController(
     /// Null, a 404, for any grant or ownership failure, like <see cref="ResolveGrantAsync"/>.
     /// The caller computes the metrics, each type with its own service.
     /// </summary>
-    private async Task<(TParent Parent, List<TChild> Children, string? OwnerName)?> LoadSharedParentAsync<TParent, TChild>(
+    private async Task<(TParent Parent, List<TChild> Children, ShareModel Share)?> LoadSharedParentAsync<TParent, TChild>(
         string shareId, DomainShareCategory category, string parentId,
         IDataRepository<TParent> parentRepository, IDataRepository<TChild> childRepository,
         Func<string, string, TChild> makeChildFilter)
@@ -452,6 +501,56 @@ public class SharedWithMeController(
         }
 
         var children = await childRepository.FindAllAsync(share.OwnerId, 1, int.MaxValue, null, makeChildFilter(parentId, share.OwnerId));
-        return (parent, children.Items, share.OwnerDisplayName);
+        return (parent, children.Items, share);
+    }
+
+    /// <summary>
+    /// Adds a journal entry, or replaces the one named by <paramref name="entryId"/>, in the sharer's data.
+    /// A 404 covers every grant or ownership failure, like <see cref="ResolveGrantAsync"/>.
+    /// A read-only grant answers 403 instead, since its recipient already sees the journal.
+    /// </summary>
+    // The parameters are the whole difference between two journals, whose repositories and mappers share no interface.
+#pragma warning disable S107
+    private async Task<IActionResult> WriteEntryAsync<TParent, TEntry, TDto>(
+        string shareId, DomainShareCategory category, string parentId, string? entryId, TEntry entry,
+        Func<TEntry, string> parentIdOf,
+        IDataRepository<TParent> parentRepository, IDataRepository<TEntry> entryRepository, IDtoMapper<TDto, TEntry> mapper)
+#pragma warning restore S107
+        where TParent : class, IHasIdAndOwnerId
+        where TEntry : class, IHasIdAndOwnerId
+    {
+        var share = await ResolveGrantAsync(shareId, category);
+        if (share is null)
+        {
+            return NotFound();
+        }
+
+        if (!share.EditableCategories.Contains(category))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { error = "This journal is shared read-only." });
+        }
+
+        if (await parentRepository.FindOneAsync(parentId, share.OwnerId) is null)
+        {
+            return NotFound();
+        }
+
+        entry.Id = entryId;
+        entry.OwnerId = share.OwnerId;
+
+        if (entryId is null)
+        {
+            var created = await entryRepository.CreateAsync(entry);
+            return StatusCode(StatusCodes.Status201Created, mapper.ToDto(created));
+        }
+
+        var stored = await entryRepository.FindOneAsync(entryId, share.OwnerId);
+        if (stored is null || parentIdOf(stored) != parentId)
+        {
+            return NotFound();
+        }
+
+        await entryRepository.UpdateAsync(entryId, entry, share.OwnerId);
+        return NoContent();
     }
 }

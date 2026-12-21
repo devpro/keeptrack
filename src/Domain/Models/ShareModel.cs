@@ -5,7 +5,7 @@ using Keeptrack.Common.System;
 namespace Keeptrack.Domain.Models;
 
 /// <summary>
-/// One directed share grant: the owner (<see cref="OwnerId"/>) lets the account whose email is <see cref="RecipientEmail"/> view whole categories of their collection, read-only.
+/// One directed share grant: the owner (<see cref="OwnerId"/>) lets the account whose email is <see cref="RecipientEmail"/> view whole categories of their collection, read-only outside <see cref="EditableCategories"/>.
 /// Unlike the anonymous wishlist link (<see cref="WishlistShareModel"/>), access goes to a named account, not a token in a URL.
 /// The recipient is matched server side by their authenticated email on every read.
 /// An owner holds one grant per person, each revocable on its own.
@@ -27,6 +27,12 @@ public class ShareModel : IHasId
 
     /// <summary>The categories this grant exposes, never individual items.</summary>
     public List<ShareCategory> IncludedCategories { get; set; } = [];
+
+    /// <summary>
+    /// The included categories whose journal entries the recipient can add and edit (see <see cref="Services.ShareCategoryClassifier.HasEditableEntries"/>).
+    /// Per category rather than one flag for the grant, so a grant can open a car while a house stays read-only.
+    /// </summary>
+    public List<ShareCategory> EditableCategories { get; set; } = [];
 
     /// <summary>Free text for the owner's own bookkeeping ("Mum", "Dad"), never shown to the recipient.</summary>
     public string? Label { get; set; }

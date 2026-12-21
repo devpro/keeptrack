@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace Keeptrack.WebApi.Contracts.Dto;
 
 /// <summary>
-/// A read-only view of one personal item shared with the caller: the item, its whole history and its metrics, everything its detail page renders, in one response.
+/// A view of one personal item shared with the caller: the item, its whole history and its metrics, everything its detail page renders, in one response.
 /// Personal categories (cars, houses, health) are never copyable, so unlike <see cref="SharedCategoryPageDto{TDto}"/> there is no paging nor "already in collection" marking.
 /// </summary>
 /// <typeparam name="TParent">The parent DTO, such as <see cref="CarDto"/>.</typeparam>
@@ -22,6 +22,9 @@ public class SharedDetailDto<TParent, TChild, TMetrics>
 
     /// <summary>The computed metrics for this item: consumption and cost charts, reimbursement balance.</summary>
     public required TMetrics Metrics { get; set; }
+
+    /// <summary>True when the caller can add and edit entries of the history, the item itself staying read-only.</summary>
+    public bool CanEditEntries { get; set; }
 
     /// <summary>The sharer's display name, for the recipient-side breadcrumb ("Shared with me > owner > item").</summary>
     public string? OwnerDisplayName { get; set; }

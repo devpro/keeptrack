@@ -78,7 +78,7 @@ else
 
     <div class="d-flex justify-content-between align-items-center">
         <h2 class="kt-section-title">Journal</h2>
-        @if (CanEdit)
+        @if (CanEditEntries)
         {
             <button class="btn btn-sm btn-primary" @onclick="ShowAddModal">+ Add entry</button>
         }
@@ -92,7 +92,7 @@ else
             <div class="table-responsive">
                 <table class="table kt-sheet-table kt-table-grid mb-0">
                     <tbody>
-                    <tr><td class="text-center kt-card-meta">@(CanEdit ? "No entries yet - add the first one above." : "No entries recorded.")</td></tr>
+                    <tr><td class="text-center kt-card-meta">@(CanEditEntries ? "No entries yet - add the first one above." : "No entries recorded.")</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -119,7 +119,7 @@ else
                         <th class="d-none d-md-table-cell">Description</th>
                         <th class="d-none d-md-table-cell kt-num">Price</th>
                         <th><span class="visually-hidden">To check</span></th>
-                        @if (CanEdit)
+                        @if (CanEditEntries)
                         {
                             <th><span class="visually-hidden">Actions</span></th>
                         }
@@ -128,7 +128,7 @@ else
                     <tbody>
                     @foreach (var entry in SelectedYearEntries)
                     {
-                        <HealthRecordRow Entry="entry" IsUnbalanced="@UnbalancedRecordIds.Contains(entry.Id!)" ReadOnly="@(!CanEdit)" OnEdit="ShowEditModal" OnDelete="DeleteEntryAsync"/>
+                        <HealthRecordRow Entry="entry" IsUnbalanced="@UnbalancedRecordIds.Contains(entry.Id!)" ReadOnly="@(!CanEditEntries)" CanDelete="CanEdit" OnEdit="ShowEditModal" OnDelete="DeleteEntryAsync"/>
                     }
                     </tbody>
                 </table>
@@ -166,10 +166,10 @@ else
         </div>
     }
 
-    @if (CanEdit)
+    @if (CanEditEntries)
     {
         <JournalEntryModal Show="ShowModal" Title="@($"{(IsEditMode ? "Edit" : "Add")} journal entry")"
-                           OnCancel="RequestCancelModal" OnSave="SaveModalEntryAsync"
+                           OnCancel="RequestCancelModal" OnSave="SaveModalEntryAsync" Error="@SaveError"
                            ShowDiscardConfirm="ShowDiscardConfirm" OnConfirmDiscard="ConfirmDiscard" OnCancelDiscard="CancelDiscard">
             <HealthRecordForm Entry="ModalEntry!"/>
         </JournalEntryModal>
@@ -190,6 +190,8 @@ else
     protected override InventoryApiClientBase<HealthProfileDto> ParentApi => HealthProfileApi;
 
     protected override InventoryApiClientBase<HealthRecordDto> EntryApi => HealthRecordApi;
+
+    protected override string SharedSegment => "health-profiles";
 
     protected override string ParentIdQueryKey => "HealthProfileId";
 

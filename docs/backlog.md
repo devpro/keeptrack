@@ -50,7 +50,6 @@ Known debt and gaps, not yet scheduled.
 
 ## Features
 
-- [ ] Allow read-write household sharing on car, house and health journals.
-  Collection sharing in [Sharing](sharing.md) is read-only per `OwnerId`, so family members cannot co-edit shared journals.
+- [ ] Decide whether a health journal can be [editable](sharing.md#editable-journals) by its recipient, as cars and houses are.
 - [ ] Add a `DocSent` flag on `HealthRecord` to track whether reimbursement paperwork has been sent to an insurer.
   `HealthMetricsService` already flags unbalanced records, so this is optional if pending reimbursements cover the workflow.

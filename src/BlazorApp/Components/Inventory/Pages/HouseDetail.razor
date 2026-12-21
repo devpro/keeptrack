@@ -133,7 +133,7 @@ else
 
     <div class="d-flex justify-content-between align-items-center">
         <h2 class="kt-section-title">History</h2>
-        @if (CanEdit)
+        @if (CanEditEntries)
         {
             <button class="btn btn-sm btn-primary" @onclick="ShowAddModal">+ Add entry</button>
         }
@@ -147,7 +147,7 @@ else
             <div class="table-responsive">
                 <table class="table kt-sheet-table kt-table-grid">
                     <tbody>
-                    <tr><td class="text-center kt-card-meta">@(CanEdit ? "No history yet - add the first entry above." : "No history recorded.")</td></tr>
+                    <tr><td class="text-center kt-card-meta">@(CanEditEntries ? "No history yet - add the first entry above." : "No history recorded.")</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -171,7 +171,7 @@ else
                         <th>Cost</th>
                         <th class="d-none d-md-table-cell">Provider</th>
                         <th class="d-none d-md-table-cell">Description</th>
-                        @if (CanEdit)
+                        @if (CanEditEntries)
                         {
                             <th></th>
                         }
@@ -180,7 +180,7 @@ else
                     <tbody>
                     @foreach (var entry in SelectedYearEntries)
                     {
-                        <HouseHistoryRow Entry="entry" ReadOnly="@(!CanEdit)" OnEdit="ShowEditModal" OnDelete="DeleteEntryAsync"/>
+                        <HouseHistoryRow Entry="entry" ReadOnly="@(!CanEditEntries)" CanDelete="CanEdit" OnEdit="ShowEditModal" OnDelete="DeleteEntryAsync"/>
                     }
                     </tbody>
                 </table>
@@ -188,10 +188,10 @@ else
         </div>
     }
 
-    @if (CanEdit)
+    @if (CanEditEntries)
     {
         <JournalEntryModal Show="ShowModal" Title="@($"{(IsEditMode ? "Edit" : "Add")} history entry")"
-                           OnCancel="RequestCancelModal" OnSave="SaveModalEntryAsync"
+                           OnCancel="RequestCancelModal" OnSave="SaveModalEntryAsync" Error="@SaveError"
                            ShowDiscardConfirm="ShowDiscardConfirm" OnConfirmDiscard="ConfirmDiscard" OnCancelDiscard="CancelDiscard">
             <HouseHistoryForm Entry="ModalEntry!"/>
         </JournalEntryModal>
@@ -212,6 +212,8 @@ else
     protected override InventoryApiClientBase<HouseDto> ParentApi => HouseApi;
 
     protected override InventoryApiClientBase<HouseHistoryDto> EntryApi => HouseHistoryApi;
+
+    protected override string SharedSegment => "houses";
 
     protected override string ParentIdQueryKey => "HouseId";
 

@@ -1,4 +1,5 @@
 using Keeptrack.Domain.Repositories;
+using Keeptrack.Domain.Services;
 using Keeptrack.WebApi.Mappers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,7 +8,7 @@ namespace Keeptrack.WebApi.Controllers;
 
 /// <summary>
 /// The owner side of sharing: issuing, listing and revoking share grants.
-/// A grant lets one account, named by email, browse whole categories of the caller's collection read-only (see <see cref="SharedWithMeController"/> for the recipient side).
+/// A grant lets one account, named by email, browse whole categories of the caller's collection, read-only except the journal entries it makes editable (see <see cref="SharedWithMeController"/> for the recipient side).
 /// Member only, since sharing is outside the free preview tier.
 /// </summary>
 [ApiController]
@@ -47,11 +48,17 @@ public class ShareController(IShareRepository shareRepository, ShareDtoMapper ma
         }
 
         var model = mapper.ToModel(request);
+        if (model.EditableCategories.Exists(c => !ShareCategoryClassifier.HasEditableEntries(c) || !model.IncludedCategories.Contains(c)))
+        {
+            return BadRequest(new { error = "Only shared cars and houses can be made editable." });
+        }
+
         model.OwnerId = this.GetUserId();
         model.OwnerDisplayName = this.GetDisplayName();
         model.RecipientEmail = request.RecipientEmail.Trim().ToLowerInvariant();
         // deduplicated, in case the client sent a category twice
         model.IncludedCategories = [.. model.IncludedCategories.Distinct()];
+        model.EditableCategories = [.. model.EditableCategories.Distinct()];
 
         var created = await shareRepository.CreateAsync(model);
         return Ok(mapper.ToDto(created));

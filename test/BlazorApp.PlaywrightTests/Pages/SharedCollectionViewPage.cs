@@ -31,11 +31,14 @@ public class SharedCollectionViewPage(IPage page) : PageBase(page)
     /// </summary>
     public ILocator AddButton(string itemTitle) => Row(itemTitle).GetByTestId("share-add");
 
-    /// <summary>Opens a personal item's read-only detail page (the personal rows are links).</summary>
-    public async Task<CarDetailPage> OpenCarAsync(string name)
+    /// <summary>Opens a personal item's detail page (the personal rows are links).</summary>
+    public Task<CarDetailPage> OpenCarAsync(string name) => OpenPersonalAsync(name, new CarDetailPage(Page));
+
+    public Task<HouseDetailPage> OpenHouseAsync(string name) => OpenPersonalAsync(name, new HouseDetailPage(Page));
+
+    private async Task<TPage> OpenPersonalAsync<TPage>(string name, TPage detail) where TPage : PageBase
     {
         await Row(name).ClickAsync();
-        var detail = new CarDetailPage(Page);
         await detail.WaitForReadyAsync();
         return detail;
     }

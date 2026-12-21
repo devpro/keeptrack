@@ -51,6 +51,10 @@ public class SharingOwnerPage(IPage page) : PageBase(page)
         await ClickUntilAsync(button, Page.Locator(".kt-form-card button.kt-toggle-btn.active", new PageLocatorOptions { HasText = category }));
     }
 
+    /// <summary>Lets the recipient add and edit the entries of a category already toggled on ("Cars" or "Houses").</summary>
+    public async Task AllowEditingAsync(string category)
+        => await Page.GetByLabel($"{category}: can add and edit history entries").CheckAsync();
+
     public async Task ConfirmHealthShareAsync()
         => await Page.Locator(".kt-modal").GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Share health", Exact = true }).ClickAsync();
 

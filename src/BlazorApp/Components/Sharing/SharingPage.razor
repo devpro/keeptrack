@@ -8,8 +8,9 @@
 </div>
 
 <p style="color:var(--kt-text-muted)">
-    Share whole categories of your collection with someone who has a Keeptrack account. They get a private,
-    read-only view - matched by their account email, so nothing sensitive travels in a link. Revoke any time.
+    Share whole categories of your collection with someone who has a Keeptrack account. They get a private
+    view - matched by their account email, so nothing sensitive travels in a link. It is read-only, except the
+    history of a car or a house made editable below. Revoke any time.
 </p>
 
 <div class="kt-form-card mb-4">
@@ -44,7 +45,7 @@
         }
     </div>
 
-    <label class="form-label mt-3 d-block">Personal (view-only, never copied)</label>
+    <label class="form-label mt-3 d-block">Personal (never copied)</label>
     <div class="d-flex gap-2 flex-wrap">
         @foreach (var (category, text) in s_personalCategories)
         {
@@ -52,6 +53,17 @@
                     data-testid="share-category" @onclick="() => TogglePersonalCategory(category)">@text</button>
         }
     </div>
+
+    @foreach (var category in s_editableCategories.Where(_selected.Contains))
+    {
+        <div class="form-check mt-2">
+            <input class="form-check-input" type="checkbox" id="@($"share-editable-{category}")"
+                   checked="@_editable.Contains(category)" @onchange="() => ToggleEditable(category)"/>
+            <label class="form-check-label" for="@($"share-editable-{category}")">
+                @SharingLabels.Category(category): can add and edit history entries, never delete them
+            </label>
+        </div>
+    }
 
     <div class="mt-3">
         <button class="btn btn-sm btn-primary" data-testid="share-create" @onclick="CreateShareAsync" disabled="@_saving">
@@ -84,7 +96,7 @@ else
                             @(string.IsNullOrEmpty(share.Label) ? share.RecipientEmail : $"{share.Label} · {share.RecipientEmail}")
                         </span>
                         <div class="kt-item-meta">
-                            <span>@string.Join(", ", SharingLabels.Ordered(share.IncludedCategories).Select(SharingLabels.Category))</span>
+                            <span>@string.Join(", ", SharingLabels.Ordered(share.IncludedCategories).Select(c => SharingLabels.Granted(c, share)))</span>
                             <span>@share.CreatedAt.ToString("yyyy-MM-dd")</span>
                         </div>
                     </div>
@@ -130,7 +142,7 @@ else
         (ShareCategory.Gears, "Gear")
     ];
 
-    // Personal categories are view-only for the recipient, which the classifier enforces server-side.
+    // Personal categories are never copied by the recipient, which the classifier enforces server-side.
     // Health is the strictest and never bundled: it toggles on only after an explicit confirmation.
     private static readonly (ShareCategory Category, string Text)[] s_personalCategories =
     [
@@ -139,8 +151,12 @@ else
         (ShareCategory.Health, "Health")
     ];
 
+    // The categories whose entries a recipient can be allowed to add and edit, the server refusing any other.
+    private static readonly ShareCategory[] s_editableCategories = [ShareCategory.Cars, ShareCategory.Houses];
+
     private List<ShareDto> _shares = [];
     private readonly HashSet<ShareCategory> _selected = [];
+    private readonly HashSet<ShareCategory> _editable = [];
     private string? _recipientEmail;
     private string? _label;
     private string? _error;
@@ -181,6 +197,16 @@ else
         if (!_selected.Add(category))
         {
             _selected.Remove(category);
+            // selecting the category again must not silently restore the write access
+            _editable.Remove(category);
+        }
+    }
+
+    private void ToggleEditable(ShareCategory category)
+    {
+        if (!_editable.Add(category))
+        {
+            _editable.Remove(category);
         }
     }
 
@@ -223,12 +249,14 @@ else
             {
                 RecipientEmail = _recipientEmail.Trim(),
                 IncludedCategories = [.. _selected],
+                EditableCategories = [.. _editable],
                 Label = string.IsNullOrWhiteSpace(_label) ? null : _label.Trim()
             });
             _shares.Add(created);
             _recipientEmail = null;
             _label = null;
             _selected.Clear();
+            _editable.Clear();
             _error = null;
         }
         catch (Exception ex)
