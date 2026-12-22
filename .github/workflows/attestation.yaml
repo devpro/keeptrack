@@ -1,0 +1,22 @@
+name: Attestation
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+# purpose: shows on a pull request the local run that IstarCI signed for its last commit
+
+on:
+  pull_request:
+    branches:
+      - main
+  # shows a run that ended after the push, because GitHub starts nothing for a git note
+  workflow_dispatch: {}
+
+concurrency:
+  group: "${{ github.ref }}-attestation"
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  attestation:
+    name: Local run
+    uses: devpro/github-workflow-parts/.github/workflows/reusable-istarci-attestation.yml@e9da5b1a6a334283b733fdbd3d8012c65f344a06

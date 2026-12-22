@@ -25,6 +25,11 @@ workflow:
     - devpro/github-workflow-parts/*
   exclude:
     - pkg.yaml
+    # reads the attestation of a run that ended, which a run of the same commit comes before
+    - attestation.yaml
+
+# signs each run that passes, for the Attestation workflow to show it on the pull request
+attest: true
 
 vars:
   FOSSA_ENABLED: "false"
