@@ -34,6 +34,15 @@ jobs:
     name: Markup
     uses: devpro/github-workflow-parts/.github/workflows/reusable-markup-lint.yml@cab5721c896a7929bb84381a391df161e70facc9
 
+  # shows the local run that IstarCI signed for the last commit of the pull request
+  # leaves main out, because a squash merge makes a commit that no machine ran
+  local-run:
+    name: Local run
+    if: github.event_name == 'pull_request'
+    uses: devpro/github-workflow-parts/.github/workflows/reusable-istarci-attestation.yml@e9da5b1a6a334283b733fdbd3d8012c65f344a06
+    with:
+      required: true
+
   git-check:
     name: Git
     uses: devpro/github-workflow-parts/.github/workflows/reusable-git-check.yml@cab5721c896a7929bb84381a391df161e70facc9
